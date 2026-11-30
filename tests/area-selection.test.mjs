@@ -153,3 +153,147 @@ test('avslutad prenumeration får inga fler uppdateringar', async () => {
   await store.selectMunicipality('0380');
   assert.deepEqual(states, ['idle']);
 });
+
+const drawnCrs = { status: 'known', identifier: 'EPSG:4326', axisOrder: 'longitude-latitude' };
+const drawnPolygon = () => ({ type: 'Polygon', coordinates: [
+  [[16, 58], [17, 58], [17, 59], [16, 59], [16, 58]],
+] });
+
+test('ritat område lagras utan API-anrop, kommunkod eller påhittad extern källa', () => {
+  const store = create({
+    lookup: () => assert.fail('Ritat område får inte göra kommunuppslag'),
+    boundary: () => assert.fail('Ritat område får inte hämta kommungräns'),
+  });
+  const input = drawnPolygon();
+  const original = structuredClone(input);
+  assert.deepEqual(store.selectDrawnArea(input, drawnCrs), { ok: true });
+  const { area } = store.getState();
+  assert.deepEqual(area.selection, { kind: 'drawn' });
+  assert.equal(area.geometrySource, null);
+  assert.equal(area.geometryVintage.status, 'unknown');
+  assert.deepEqual(parseAreaOfInterest(area, drawnCrs), area);
+  assert.deepEqual(input, original);
+  input.coordinates[0][0][0] = 99;
+  assert.deepEqual(area.geometry, original, 'Indata får inte kunna ändra den lagrade geometrin i efterhand');
+});
+
+test('redigering ersätter hela det aktiva området och bevarar hål och separata delar', () => {
+  const store = create();
+  store.selectDrawnArea(drawnPolygon(), drawnCrs);
+  const previous = store.getState().area;
+  const withHole = drawnPolygon();
+  withHole.coordinates.push([[16.2, 58.2], [16.2, 58.4], [16.4, 58.4], [16.4, 58.2], [16.2, 58.2]]);
+  const replacement = { type: 'MultiPolygon', coordinates: [withHole.coordinates,
+    [[[18, 58], [19, 58], [19, 59], [18, 58]]]] };
+  assert.deepEqual(store.selectDrawnArea(replacement, drawnCrs), { ok: true });
+  assert.deepEqual(store.getState().area.geometry, replacement);
+  assert.equal(store.getState().area.id, previous.id, 'Samma aktiva område uppdateras');
+  assert.deepEqual(previous.geometry, drawnPolygon(), 'Föregående geometri muteras inte');
+});
+
+test('kommun och ritat område ersätter varandra; radering återställer inte gammal kommun', async () => {
+  const store = create();
+  const states = [];
+  store.subscribe(state => states.push(state.status));
+  await store.selectMunicipality('0380');
+  store.selectDrawnArea(drawnPolygon(), drawnCrs);
+  assert.deepEqual(store.getState().area.selection, { kind: 'drawn' });
+  store.clear();
+  assert.deepEqual(store.getState(), { status: 'idle' });
+  await store.selectMunicipality('0180');
+  assert.equal(store.getState().area.selection.municipalityCode, '0180');
+  assert.deepEqual(states, ['idle', 'loading', 'ready', 'ready', 'idle', 'loading', 'ready']);
+});
+
+test('ogiltig geometri eller CRS ger begripligt fel utan att ändra bekräftat val', async () => {
+  const store = create();
+  const invalid = [
+    [{ type: 'Polygon', coordinates: [] }, drawnCrs],
+    [{ type: 'Polygon', coordinates: [[[16, 58], [17, 58], [17, 59], [16, 59]]] }, drawnCrs],
+    [{ type: 'Polygon', coordinates: [[[16, 58], [16, 58], [16, 58], [16, 58]]] }, drawnCrs],
+    [{ type: 'Polygon', coordinates: [[[500000, 6500000], [501000, 6500000], [501000, 6501000], [500000, 6500000]]] }, drawnCrs],
+    [drawnPolygon(), { status: 'unknown', reason: 'Obekräftat CRS' }],
+    [drawnPolygon(), { ...drawnCrs, identifier: 'EPSG:3006' }],
+    [drawnPolygon(), { ...drawnCrs, axisOrder: 'latitude-longitude' }],
+  ];
+  await store.selectMunicipality('0380');
+  for (const initial of ['municipality', 'drawn']) {
+    if (initial === 'drawn') store.selectDrawnArea(drawnPolygon(), drawnCrs);
+    const previous = store.getState();
+    const notifications = [];
+    const unsubscribe = store.subscribe(state => notifications.push(state));
+    for (const [geometry, crs] of invalid) {
+      const result = store.selectDrawnArea(geometry, crs);
+      assert.equal(result.ok, false);
+      assert.match(result.message, /Det ritade området kunde inte väljas:/);
+      assert.equal(store.getState(), previous);
+    }
+    assert.deepEqual(notifications, [previous]);
+    unsubscribe();
+  }
+});
+
+test('avvisad ritning avbryter inte ett pågående giltigt kommunval', async () => {
+  const wait = deferred();
+  let signal;
+  const store = create({ boundary: (_code, currentSignal) => { signal = currentSignal; return wait.promise; } });
+  const pending = store.selectMunicipality('0380');
+  assert.equal(store.selectDrawnArea(null, drawnCrs).ok, false);
+  assert.equal(signal.aborted, false);
+  assert.deepEqual(store.getState(), { status: 'loading' });
+  wait.resolve(boundary('0380'));
+  await pending;
+  assert.equal(store.getState().area.selection.municipalityCode, '0380');
+});
+
+for (const action of ['draw', 'clear']) {
+  for (const outcome of ['resolve', 'reject']) {
+    test(`${action} avbryter kommungränsanrop och ignorerar sent ${outcome}`, async () => {
+      const wait = deferred();
+      let signal;
+      const store = create({ boundary: (_code, currentSignal) => { signal = currentSignal; return wait.promise; } });
+      const pending = store.selectMunicipality('0380');
+      if (action === 'draw') store.selectDrawnArea(drawnPolygon(), drawnCrs);
+      else {
+        store.selectDrawnArea(drawnPolygon(), drawnCrs);
+        store.clear();
+      }
+      assert.equal(signal.aborted, true);
+      const expected = store.getState();
+      if (outcome === 'resolve') wait.resolve(boundary('0380'));
+      else wait.reject(new Error('Sent kommungränsfel'));
+      await pending;
+      assert.equal(store.getState(), expected);
+    });
+  }
+}
+
+for (const outcome of ['ready', 'empty', 'error', 'reject']) {
+  test(`ritat område stoppar sent kommunuppslag (${outcome}) före gränshämtning`, async () => {
+    const wait = deferred();
+    const store = create({
+      lookup: () => wait.promise,
+      boundary: () => assert.fail('Gammalt uppslag får inte starta gränshämtning'),
+    });
+    const pending = store.selectMunicipality({ lat: 59, lon: 18 });
+    store.selectDrawnArea(drawnPolygon(), drawnCrs);
+    const expected = store.getState();
+    if (outcome === 'reject') wait.reject(new Error('Sent uppslagsfel'));
+    else wait.resolve(outcome === 'ready' ? readyLookup('0380') : outcome === 'empty'
+      ? emptyLookup() : { status: 'error', error: { message: 'Sent uppslagsfel' } });
+    await pending;
+    assert.equal(store.getState(), expected);
+  });
+}
+
+test('clear avbryter även ett direkt pågående kommunval utan tidigare ritning', async () => {
+  const wait = deferred();
+  let signal;
+  const store = create({ boundary: (_code, currentSignal) => { signal = currentSignal; return wait.promise; } });
+  const pending = store.selectMunicipality('0380');
+  store.clear();
+  assert.equal(signal.aborted, true);
+  wait.resolve(boundary('0380'));
+  await pending;
+  assert.deepEqual(store.getState(), { status: 'idle' });
+});

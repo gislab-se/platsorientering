@@ -26,6 +26,16 @@
           <p id="municipality-search-help" class="sr-only">Tryck Sök kommun eller Enter för att söka. En enda träff väljs automatiskt. Vid flera träffar väljer du med Tab och Enter eller mellanslag. Att bara skriva ändrar inte ditt val; vald kommun visas nedan.</p>
           <p id="municipality-search-status" role="status"></p>
           <ul id="municipality-results" aria-label="Sökresultat för kommuner"></ul>
+          <div class="draw-area" role="group" aria-labelledby="draw-area-heading">
+            <h3 id="draw-area-heading"><span aria-hidden="true">◇</span> Rita eget område</h3>
+            <div class="draw-area-actions">
+              <button id="draw-start" type="button" aria-pressed="false" aria-describedby="draw-help">Rita område</button>
+              <button id="draw-finish" type="button" disabled>Klar</button>
+              <button id="draw-cancel" type="button" disabled>Avbryt</button>
+            </div>
+            <p id="draw-help">Rita en polygon och bekräfta med Klar. Kommunstatistiken behålls tills en giltig polygon bekräftas.</p>
+            <p id="draw-status" role="status" aria-live="polite"></p>
+          </div>
           <details class="place-search">
             <summary>Sök ort eller plats</summary>
             <form id="place-form">
@@ -46,7 +56,7 @@
               <p>Kommunstatistiken har ännu inte lästs in.</p>
             </div>
           </div>
-          <p class="source-note">Flera kommuner, regioner och egna ritade områden kommer i senare steg.</p>
+          <p class="source-note">Flera kommuner, regioner samt redigering och borttagning av egna områden kommer i senare steg.</p>
         </section>
         <section aria-labelledby="data-heading">
           <h2 id="data-heading">Välj data</h2>

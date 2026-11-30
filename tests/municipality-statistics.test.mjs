@@ -107,3 +107,99 @@ test('samma P3-prenumeration ger statistik efter sökval och kartval; SCB-fel ä
   assert.equal(area.getState().area.selection.municipalityCode, '1280');
   unsubscribe();
 });
+
+const drawnCrs = { status: 'known', identifier: 'EPSG:4326', axisOrder: 'longitude-latitude' };
+const drawnPolygon = () => ({ type: 'Polygon', coordinates: [
+  [[16, 58], [17, 58], [17, 59], [16, 58]],
+] });
+const createAreas = () => createAreaSelection({
+  lookup: () => assert.fail('Inget kommunuppslag för kodval eller ritad geometri'),
+  boundary: async code => ({
+    municipality: { kommunkod: code, kommunnamn: `Kommun ${code}`, attribution: [] },
+    geometry: drawnPolygon(),
+  }),
+});
+
+test('verklig valkanal rensar färdig P4-statistik vid ritning, redigering och radering', async () => {
+  const area = createAreas();
+  const codes = [];
+  const statistics = createMunicipalityStatistics(async code => {
+    codes.push(code); return { municipalityCode: code };
+  });
+  const tasks = [];
+  const unsubscribe = area.subscribe(state => tasks.push(statistics.updateSelection(state)));
+  await area.selectMunicipality('0380');
+  await Promise.all(tasks);
+  assert.equal(statistics.getState().status, 'ready');
+  area.selectDrawnArea(drawnPolygon(), drawnCrs);
+  assert.deepEqual(statistics.getState(), { status: 'idle' });
+  const edited = drawnPolygon();
+  edited.coordinates[0][1][0] = 18;
+  area.selectDrawnArea(edited, drawnCrs);
+  assert.deepEqual(statistics.getState(), { status: 'idle' });
+  area.clear();
+  assert.deepEqual(statistics.getState(), { status: 'idle' });
+  assert.deepEqual(codes, ['0380'], 'Ritning får inte starta nya SCB-anrop');
+  await area.selectMunicipality('0180');
+  await Promise.all(tasks);
+  assert.equal(statistics.getState().statistics.municipalityCode, '0180');
+  assert.deepEqual(codes, ['0380', '0180']);
+  unsubscribe();
+});
+
+for (const next of ['drawn', 'cleared', 'municipality']) {
+  for (const outcome of ['resolve', 'reject']) {
+    test(`sent SCB-${outcome} ignoreras efter ritning och ${next}`, async () => {
+      const wait = deferred();
+      const area = createAreas();
+      let oldSignal;
+      const codes = [];
+      const statistics = createMunicipalityStatistics((code, signal) => {
+        codes.push(code);
+        if (code === '0380') { oldSignal = signal; return wait.promise; }
+        return Promise.resolve({ municipalityCode: code });
+      });
+      const tasks = [];
+      const unsubscribe = area.subscribe(state => tasks.push(statistics.updateSelection(state)));
+      await area.selectMunicipality('0380');
+      assert.equal(statistics.getState().status, 'loading');
+      area.selectDrawnArea(drawnPolygon(), drawnCrs);
+      assert.equal(oldSignal.aborted, true);
+      assert.deepEqual(statistics.getState(), { status: 'idle' });
+      if (next === 'cleared') area.clear();
+      if (next === 'municipality') await area.selectMunicipality('0180');
+      const expectedArea = area.getState();
+      if (outcome === 'resolve') wait.resolve({ municipalityCode: '0380' });
+      else wait.reject(new Error('Gammalt SCB-fel'));
+      await Promise.all(tasks);
+      assert.equal(area.getState(), expectedArea);
+      if (next === 'municipality') {
+        assert.equal(statistics.getState().statistics.municipalityCode, '0180');
+        assert.deepEqual(codes, ['0380', '0180']);
+      } else {
+        assert.deepEqual(statistics.getState(), { status: 'idle' });
+        assert.deepEqual(codes, ['0380']);
+      }
+      unsubscribe();
+    });
+  }
+}
+
+test('avvisad ritad geometri bevarar både kommunval och färdig P4-statistik', async () => {
+  const area = createAreas();
+  let calls = 0;
+  const statistics = createMunicipalityStatistics(async code => {
+    calls++; return { municipalityCode: code };
+  });
+  const tasks = [];
+  const unsubscribe = area.subscribe(state => tasks.push(statistics.updateSelection(state)));
+  await area.selectMunicipality('0380');
+  await Promise.all(tasks);
+  const previousArea = area.getState();
+  const previousStatistics = statistics.getState();
+  assert.equal(area.selectDrawnArea({ type: 'Polygon', coordinates: [] }, drawnCrs).ok, false);
+  assert.equal(area.getState(), previousArea);
+  assert.equal(statistics.getState(), previousStatistics);
+  assert.equal(calls, 1);
+  unsubscribe();
+});

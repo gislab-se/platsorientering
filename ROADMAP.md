@@ -1,6 +1,10 @@
 # Arbetsplan
 
-**P5 påbörjat lokalt 7 november 2026:** P5.1 beskrivs nedan. P4:s avslutsdokumentation är mergad genom PR #18 (`8a0daf5`) och Issue #4 är stängt. Följande daterade status föregick avslutet och starten av P5.1.
+**Aktuellt 30 november 2026:** P5.2 finns lokalt på `feat/5-2-ritat-omrade-state`: en polygon utan hål med Rita område, Klar och Avbryt/Esc, blå bekräftad geometri, separat grön kommunreferens utan fyllning och stängbar informationspopup. P4 ändras bara efter giltig bekräftelse eller ett uttryckligt nytt kommunval. 175/175 runtime-tester, typkontrakt, TypeScript/bygge och 50/50 lokala Edge-kontroller passerade. Redigering/borttagning, fysisk mobil, fullständig tangentbordsritning och övriga Issue #5-krav återstår. Arbetet är lokalt; ingen push eller publicering ingår. Area/perimeter är uppskjutet och GeographicLib är inte installerat. Daterade statusar nedan beskriver tidigare delsteg.
+
+**Aktuellt 9 november 2026:** P5.1 är sammanslaget och publicerat genom PR #19 (`a0ee551`). P5.2:s första delsteg för områdestillstånd och testad avskiljning från kommunstatistik finns lokalt på `feat/5-2-ritat-omrade-state`. Rit-UI återstår och Issue #5 är fortfarande öppet. Förslaget om filtrering av platstyper avvaktar Gabrielas avstämning med Henrik; sökbeteendet ändras inte här.
+
+**Historiskt, P5 påbörjat lokalt 7 november 2026:** P5.1 beskrivs nedan. P4:s avslutsdokumentation är mergad genom PR #18 (`8a0daf5`) och Issue #4 är stängt. Följande daterade status föregick avslutet och starten av P5.1.
 
 Alla produktionsuppgifter ägs av Gabriela. Henrik ger kravstöd och återkoppling. Arbetet ska ge både lärande och en användbar geografisk tittfunktion. Rubrikerna P1–P9 används även för GitHub-issues; aktuell detaljstatus följs där.
 
@@ -143,6 +147,12 @@ Första avgränsade delen av Issue #5, lokalt på `feat/5-1-platsokning` den 7 n
 Kontroller: 116/116 runtime-tester samt typkontrakt och produktionsbygge passerade. Sju plats-UI-prov och tio tidigare kommunpanelprov passerade i isolerad Edge. Verkligt localhost-flöde: Uppsala behölls under Fridhem-sökningen; Enter på Vallentunas valknapp valde `0115` och visade kommunstatistik. Emulerad 390 px-bredd gav ingen horisontell överströmning. Fysisk mobil och alla kommuner/felvägar är inte liveprovade.
 
 P5 är inte klart: exakt val/markering av en ort bland flera likadana namn kräver fortsatt CRS-underlag; regioner och sammansatta områden är separata uppgifter; ritning, redigering, borttagning, geometrivalidering och tillhörande mobil-/tangentbordskontroller återstår. P5.1 är inte committat eller publicerat.
+
+### P5.2 – Eget ritat område, första delsteget
+
+Lokalt 9 november 2026: `selectDrawnArea(geometry, geometryCrs)` skapar/ersätter ett eget område efter befintlig grundvalidering av struktur och uttryckligt WGS84-CRS. Fel returneras begripligt och bevarar tidigare val. `clear()` rensar det aktiva valet och avbryter pågående anrop utan att återställa någon gammal kommun. Sena kommunuppslag, gränssvar och SCB-svar får inte återinföra gammalt område eller statistik. Integrationstester använder samma prenumerationskoppling som appen; ritning/redigering/radering gör inga SCB-anrop, och efterföljande kommunval fungerar igen.
+
+Kontroll: 140/140 runtime-tester och typkontrakt godkända, varav 22 nya tester för detta delsteg. TypeScript och produktionsbygge med `/platsorientering/` passerade. Testkörning och bygge behövde köras utanför sandlådan efter `spawn EPERM`. Testerna använder syntetiska geometrier och simulerade svar utan nätverk eller Leaflet. Detta är inte ett browserprov eller en färdig ritfunktion. Nästa delsteg ska välja/ansluta ritverktyg, anpassa kartpanelens presentation och införa fullständig topologisk kontroll, följt av mobil-/tangentbordsprov. P6:s befolkningsberäkningar ingår inte. Ingen commit, push eller PR har gjorts för P5.2.
 
 ### Hela P5:s omfattning och klartkriterier
 

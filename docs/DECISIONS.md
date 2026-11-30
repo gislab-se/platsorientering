@@ -1,5 +1,51 @@
 # Beslut och öppna frågor
 
+## P5.2 – kommungräns som separat visuell referens, 30 november 2026
+
+Gabriela godkänner två separata kartlager: efter ett giltigt eget område behålls senast valda kommungräns som mörkgrön, ofylld och icke-interaktiv referens. Den blå polygonen är ensam aktivt Eget område och behåller befintlig popup. Kommunreferensen ger ingen statistisk eller analytisk koppling till polygonen; `selectDrawnArea()` och P4:s rensning förblir oförändrade. Tidigare kommungeometri och attribution återanvänds utan nya API-anrop. Ingen klippning eller kontroll av inneslutning införs.
+
+Avbryt och ogiltiga polygoner bevarar tidigare visning. Bekräftad ersättning byter endast blått lager. Nytt kommunval, inklusive laddning/fel/tomt svar, rensar tidigare lager; en färdig ny kommun visas med befintlig grön fyllning och P4. Utan kommunreferens fungerar ritning som tidigare. Kontroll: 175/175 runtime-tester, typkontrakt, TypeScript/produktionsbygge och 50/50 lokala Edge-kontroller passerade, inklusive Solna, bevarad referensgeometri/attribution, emulerad touch och korrekt P4-separation. Fysisk mobil återstår. Ingen commit eller publicering ingår.
+
+## P5.2 – information på bekräftat eget område, 30 november 2026
+
+Gabriela godkänner en stängbar Leaflet-popup med Felt-inspirerad presentation på den blå, bekräftade polygonen: Eget område, Bekräftat och en kort upplysning om att kommunstatistik saknas och befolkningsanalys ännu inte är tillgänglig. Inga nya bibliotek, P6-resultat, redigerings- eller borttagningsverktyg införs. Kommuner förblir gröna och deras P4-flöde ändras inte.
+
+Popupklick får inte välja kommun. Under en ritsession måste klick på tidigare område nå Geoman utan popup. Ny ritning och ändrat områdesval stänger informationen; stängning ändrar inget områdesval. Kontroll: 167/167 runtime-tester, typkontrakt, TypeScript/produktionsbygge och 43/43 lokala Edge-kontroller passerade, inklusive klick, emulerad touch, Esc, ny polygon inuti tidigare område och återgång till kommun/P4. Tidiga hinder i browserprovet gällde testinspektion/Leaflet-uttoning och rättades endast i det ignorerade skriptet. Fysisk mobil återstår. Arbetet är lokalt, utan commit eller publicering.
+
+## P5.2 – ett eget område med separat utkast och uttrycklig Klar, 30 november 2026
+
+Gabriela godkänner det första riktiga ritsteget: en polygon utan hål, med Rita område, Klar och Avbryt i en separat kompakt del under kommunsökningen, före vald kommun/statistik. Befintlig Leaflet/OpenStreetMap-karta och övriga paneler behålls. Ingen Geoman-verktygsrad, redigering, borttagning av bekräftade områden eller nya GIS-verktyg läggs till.
+
+Utkast, även slutna, är skilda från bekräftat område. Bara Klar med godkänd geometri använder befintlig `selectDrawnArea()` och rensar P4. Ofärdigt/ogiltigt utkast, Avbryt och Esc bevarar tidigare område och statistik. Avbruten ersättningsritning bevarar även ett tidigare eget område. Kommunval genom ritklick spärras under hela sessionen; uttryckligt kommunval via sökning avbryter utkastet och följer ordinarie flöde. Ny ritning är inte tillgänglig under kommunladdningen.
+
+Valideringen omfattar bara en enkel Polygon i Leaflets GeoJSON-kontrakt. Generell topologi, fysisk mobil, fullständig tangentbordsplacering av hörn och P6-befolkningsanalys återstår. Tester gav 162/162 runtime och 31/31 Edge-kontroller samt godkända typkontrakt/TypeScript/bygge. Under arbetet korrigerades en ny felaktig TypeScript-typangivelse och det upptäckta fallet där Geomans `finishDraw()` returnerar true utan skapad degenererad polygon. Edge-skriptets kontextväntan förbättrades efter CDP-laddningsavbrott. Ingen leverantörs- eller statistikmetod ändrades.
+
+Allt finns bara lokalt. Tidigare P5.2-tillståndslogik och den äldre textändringen i `index.html` bevaras. Ingen commit, push, PR, merge eller publicering ingår.
+
+## P5.2 – verifieringsutfall och obekräftad HTTP 500-orsak, 29 november 2026
+
+Det fristående läsbara Edge-skriptet passerade 13/13 lokala kontroller med riktiga API-anrop. Geoman-initiering, opt-in, undantagna kommunpolygoner, kommunval och P4-prenumeration kan därför användas som verifierad grund för nästa avgränsade ritsteg. Detta är inte ett godkännande av färdig polygonritning, fullständig topologisk validering, fysisk mobil eller tangentbordsritning.
+
+Den första fristående körningen gav fyra godkända initieringskontroller och stannade sedan efter HTTP 500 från Uppsalas kommungränsanrop. Den 29 november gav direkta GET-anrop för Uppsala, Malmö och Vallentuna HTTP 200, och samma Edge-skript passerade utan kod- eller teständringar. Ett tillfälligt API-/serverproblem är en möjlig förklaring, men exakt orsak och tidigare omfattning är inte bekräftade. Utfallet motiverar ingen kodkorrigering, automatisk retry, längre timeout eller leverantörsbyte. [Detaljerat underlag](DATA_SOURCES.md#p52--kommungränser-och-http-500-uppföljning-29-november-2026).
+
+Gabriela godkänner nu uppdatering av dokumentationen och ett förslag till nästa lilla steg med knappen ”Rita område”. Ritning ska inte implementeras innan förslaget har granskats och godkänts. Ingen commit, push, PR, merge eller publicering ingår.
+
+## P5.2 – begränsad lokal Geoman-provintegration, 25 november 2026
+
+Gabriela godkänner installation av Leaflet-Geoman Free exakt `2.20.8` samt enbart initiering på befintlig Leaflet-karta. Tillåtna projektfiler för detta steg är `package.json`, `package-lock.json`, `src/map/createMap.ts`, `README.md`, `ARCHITECTURE.md` och detta dokument. Paketet har MIT-licens och inbyggda TypeScript-typer; dess deklarerade Leaflet-intervall `^1.2.0` omfattar befintlig version `1.9.4`.
+
+Opt-in används: alla lager undantas som standard, och endast kartan får uttryckligt `pmIgnore: false`. Befintliga kommungeometrier ska därmed inte vara tillgängliga för Geomans rit-, redigerings- eller borttagningsverktyg. Ingen verktygsrad eller sådana lägen aktiveras, och inget nytt geometrianrop, områdesval eller statistikanrop införs. Tidigare P5.2-logik och den äldre textändringen i `index.html` bevaras.
+
+Installationen och den begränsade kodkopplingen är gjorda lokalt. Efteråt passerade 140 runtime-tester, typkontrakt och TypeScript/produktionsbygge. npm rapporterade 0 sårbarheter. Det första begärda dynamiska Edge-kommandot nekades före start. Senare kördes ett fristående läsbart skript; resultatet och HTTP 500-uppföljningen redovisas i anteckningen för 29 november ovan. Detta godkännande omfattar inte ett färdigt ritverktyg eller commit, push, PR, merge eller publicering. [Paketmetadata](https://registry.npmjs.org/@geoman-io%2Fleaflet-geoman-free/2.20.8), [dokumenterad opt-in](https://geoman.io/docs/leaflet/getting-started/free-version#opt-in).
+
+## P5.2 – börja med områdestillstånd och skydd för P4, 9 november 2026
+
+Gabriela godkänner första lilla delsteget: stöd för att skapa, ersätta och rensa ett eget område i befintligt områdestillstånd samt automatiska tester av sena svar och avskiljning från P4. Ett aktivt eget område ersätter kommunvalet. Radering ger inget val och återställer inte tidigare kommunstatistik. Befintlig P4-logik återanvänds utan ändrad statistikmetod.
+
+Inkommande geometri kräver belagt EPSG:4326 med longitud–latitud; inget CRS antas från koordinatvärden och ingen transformation görs. Befintlig strukturvalidering återanvänds, medan fullständig topologisk kontroll och anslutning av ritverktyg/områdespresentation återstår. Ett avvisat geometri-/CRS-försök ska ge ett felresultat och bevara tidigare val och statistik. Det interna ID:t `drawn:active` betecknar endast appens enda aktiva egna område.
+
+Platsökningens beteende lämnas oförändrat. Förslaget om tillåtna platstyper inväntar Gabrielas avstämning med Henrik och är inte ett beslutat filter. Geocode-markörer och P6:s befolkningsanalys ingår inte. Ingen commit, push, PR eller publicering ingår i detta godkännande.
+
 ## P5.1 – avgränsad fas med kommungrupper och antal, 8 november 2026
 
 Gabriela beslutar att tills vidare behålla platsökningen som hjälp för kommunval. UI grupperar per kommun och redovisar antalet visade träffposter från det aktuella API-svaret. Identiska namn/typer får sammanfattas textmässigt, men alla poster räknas och bevaras i modellens `hits`. Antalet är inte ett verifierat antal unika geografiska platser eller alla sökträffar; högst 20 poster hämtas per sökning.

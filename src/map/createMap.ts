@@ -1,13 +1,18 @@
-import { latLngBounds, map, tileLayer } from 'leaflet';
+import * as L from 'leaflet';
+import '@geoman-io/leaflet-geoman-free';
+import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css';
 import { swedenInitialBounds } from '../config/mapConfig';
 
+// Endast kartan ansluts i denna lokala provintegration. Befintliga lager undantas.
+L.PM.setOptIn(true);
+
 export function createMap(container: HTMLElement, status: HTMLElement) {
-  const swedenBounds = latLngBounds(swedenInitialBounds);
-  const leafletMap = map(container, { scrollWheelZoom: true });
+  const swedenBounds = L.latLngBounds(swedenInitialBounds);
+  const leafletMap = L.map(container, { scrollWheelZoom: true, pmIgnore: false });
   const resetView = () => leafletMap.fitBounds(swedenBounds, { padding: [16, 16] });
   resetView();
 
-  const background = tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  const background = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   });

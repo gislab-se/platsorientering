@@ -1,4 +1,5 @@
-import type { AreaOfInterest } from '../domain/contracts.ts';
+import type { AreaOfInterest, SourceCrs } from '../domain/contracts.ts';
+import { parseWgs84AreaGeometry } from '../domain/validation.ts';
 import { lookupMunicipality } from '../providers/municipalityLookup.ts';
 import { fetchMunicipalityBoundary } from '../providers/municipalityBoundary.ts';
 
@@ -15,7 +16,7 @@ interface Providers {
   boundary: typeof fetchMunicipalityBoundary;
 }
 
-/** En gemensam valkanal för kartklick och sökträffar, oberoende av DOM/Leaflet. */
+/** Gemensamt områdesval, oberoende av DOM/Leaflet. Rit-UI ansluts i ett senare steg. */
 export function createAreaSelection(providers: Providers = {
   lookup: lookupMunicipality, boundary: fetchMunicipalityBoundary,
 }) {
@@ -28,9 +29,42 @@ export function createAreaSelection(providers: Providers = {
     for (const listener of listeners) listener(state);
   };
 
-  async function selectMunicipality(selection: MunicipalitySelection) {
-    const currentRequest = ++requestId;
+  function cancelPendingSelection() {
+    requestId++;
     controller?.abort();
+    controller = undefined;
+  }
+
+  // Anroparen måste belägga geometrins CRS. Ingen geocode-koordinat används här.
+  // Grundläggande strukturkontroll, inte fullständig topologisk validering.
+  function selectDrawnArea(geometry: unknown, geometryCrs: SourceCrs):
+    { ok: true } | { ok: false; message: string } {
+    let validated: AreaOfInterest['geometry'];
+    try {
+      validated = parseWgs84AreaGeometry(geometry, geometryCrs);
+    } catch (error) {
+      return { ok: false, message: `Det ritade området kunde inte väljas: ${
+        error instanceof Error ? error.message : 'Ogiltig geometri.'}` };
+    }
+    cancelPendingSelection();
+    publish({ status: 'ready', area: {
+      // Ett enda aktivt eget område; detta är inte ett externt plats-ID.
+      id: 'drawn:active', name: 'Eget område', selection: { kind: 'drawn' },
+      geometry: validated,
+      geometryVintage: { status: 'unknown', reason: 'Användarritad geometri utan officiell årgång.' },
+      geometrySource: null,
+    } });
+    return { ok: true };
+  }
+
+  function clear() {
+    cancelPendingSelection();
+    publish({ status: 'idle' });
+  }
+
+  async function selectMunicipality(selection: MunicipalitySelection) {
+    cancelPendingSelection();
+    const currentRequest = requestId;
     controller = new AbortController();
     const { signal } = controller;
     publish({ status: 'loading' });
@@ -84,7 +118,7 @@ export function createAreaSelection(providers: Providers = {
 
   return {
     getState: () => state,
-    selectMunicipality,
+    selectMunicipality, selectDrawnArea, clear,
     subscribe(listener: (state: AreaSelectionState) => void) {
       listeners.add(listener);
       listener(state);
