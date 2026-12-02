@@ -1,5 +1,37 @@
 # Beslut och öppna frågor
 
+## P5.2 – legend för synliga bekräftade områdeslager, 2 december 2026
+
+Gabriela godkänner ett kompakt vitt Felt-inspirerat kort uppe till höger i kartan, avskilt från zoom och Geoman till vänster. Kommunnamnet följer lagrets data. Enbart aktiv kommun visas som Namn – vald kommun; kommun med aktiv blå polygon visas som Namn – referens och Eget område; enbart ritad polygon ger endast Eget område. Utan lager döljs hela kortet. Efter borttagning av blå polygon visas en eventuell kvarvarande grön gräns fortsatt som referens. Utkast/ogiltiga former ändrar inte legendens bekräftade lagerinformation.
+
+Legend är en presentationsfunktion. Områdesval, geometri, popupinnehåll/-logik och P4 ändras inte. Namn/visningsroll bevaras tillsammans med kartlagret och exponeras som kopierad metadata. Ett tidigt Edge-prov upptäckte överlapp med popupens stängningsknapp på mobil; enbart legendkortet flyttas nu undan vid kollision och återgår när popupen stängs. Gränsernas referenssystem/årgång eller statistikens geografiska giltighet ändras inte av legendtexten.
+
+Kontroll: 210/210 runtime-tester, typkontrakt, TypeScript/produktionsbygge och 127/127 lokala Edge-kontroller passerade. Provat: samtliga legendtillstånd, dynamiska namn, säker text, linjefärger, klick utan kommunval, popup/touch, lång text och 320×640/390×844/667×375 utan verktygsöverlapp. Fysisk mobil återstår. Tidigare ändringar bevaras och ingen commit, push, PR, merge eller publicering ingår.
+
+## P5.2 – permanent vertikalt Geoman-verktygsfält, första fem kontrollerna
+
+Gabriela ersätter det tidigare förslaget om sessionsvis synlighet med en permanent vertikal Geoman-toolbar till vänster under zoom. Första godkända steget omfattar Polygon, Flytta hörn, Klar, Avbryt och Ta bort område. De är anpassade kontroller över samma områdeskontroller som vänsterpanelen, med lämpliga aktiva/inaktiva tillstånd. Inga parallella eller globala rit-/redigerings-/borttagningslägen får införas. Kommungränsen är fortsatt skyddad referens; bara en temporär kopia av eget område redigeras. P4 och befintlig popup bevaras. [Geoman toolbar-kontrakt](https://geoman.io/docs/leaflet/customize/toolbar) och installerade 2.20.8:s implementation/typer granskades.
+
+Flytta kant, Flytta område, Ångra och Gör om ska senare byggas in i samma kontrollmodul; de är ännu inte implementerade. Ingen ny biblioteksinstallation görs. Befintliga panelknappar behålls som alternativ. Toolbar har svenska tillgängliga namn, 44 px träffytor, en tabbpunkt med piltangenter/Home/End, Enter/Space och dokumenterad återföring av fokus.
+
+Kontroll: 200/200 runtime-tester, typkontrakt, TypeScript/produktionsbygge och 104/104 lokala Edge-kontroller passerade. Bekräftat: blandade panel-/toolbar-sessioner, giltig/ogiltig Klar, redigeringskopia, Esc, popup, borttagning, kommun-/P4-skydd, touch och små mobilvyer. Tidigt touchfel var fel träffpunkt efter mobil scrollankring; testet rättades med layout/paint-väntan och hit-test, utan produktändring för felet. Fysisk mobil och fullständig tangentbordsplacering/-förflyttning av hörn återstår. Tidigare lokala ändringar bevaras; ingen ny commit, push, PR, merge eller publicering ingår.
+
+## P5.2 – Ta bort område behåller endast kommunreferens, 30 november 2026
+
+Efter Gabrielas klartecken införs Ta bort område som separat lokal funktion. Den tar bort bekräftad blå geometri, dess popup och det aktiva valet, men behåller en eventuell ofylld grön kommungräns som visuell referens. Den tidigare kommunen blir inte aktiv igen och ingen P4-statistik återställs eller hämtas. Utan kommunreferens blir kartan utan polygonlager. Knappen är spärrad under laddning, ritning och redigering samt utan eget område. Fokus återgår till Rita område efter borttagning.
+
+Befintliga `clear()` och P4-modulen ändras inte. Referensundantaget avgränsas till den synkrona UI-rensningen och gäller bara kartvisningens idle med ett befintligt ritat lager. Vanlig clear och nytt kommunvals loading/fel/tomt svar rensar fortsatt samtliga lager. Ny ritning återanvänder referensen; nytt uttryckligt kommunval ersätter den och visar endast den nya kommunens statistik. Ingen ny biblioteksinstallation, area/perimeter eller P6-analys införs.
+
+Kontroll: 193/193 runtime-tester, typkontrakt, TypeScript/produktionsbygge och 81/81 lokala Edge-kontroller passerade, inklusive klick, Enter/Space, emulerad touch, popup, ofylld referens, ritning efter borttagning, kommunbyte/P4 och borttagning utan referens. Fysisk mobil och fullständig tangentbordsritning/-redigering återstår. Redigera är även manuellt godkänt av Gabriela efter eget Edge-prov. Redigering/borttagning lämnas lokalt utan ytterligare commit, push, PR, merge eller publicering.
+
+## P5.2 – lokal grundcommit och redigering via kopia, 30 november 2026
+
+Efter Gabrielas klartecken att fortsätta sparas hittills färdig P5.2 i en lokal commit med de föreslagna 21 filerna, `e9c4ab3`. Den äldre textkorrigeringen i `index.html` hålls utanför; prototyper och Edge-skriptet i ignorerade `.local/` ingår inte. ROADMAP:s aktuella grundstatus uppdaterades till då senast verifierade 175 runtime-/50 Edge-kontroller före committen. Inga paketversioner ändrades utöver den tidigare godkända Geoman-installationen.
+
+Nästa lokala, ej committade steg använder befintlig Geoman Free 2.20.8 för att flytta hörn på en separat redigeringskopia. Originalpolygonen och kommunreferensen förblir undantagna från Geoman. Bara giltig Klar går genom `selectDrawnArea()`; Avbryt/Esc kastar kopian. Inget globalt redigeringsläge, nya hörn, hörnborttagning, rotation, klippning eller helområdesdragning införs. Popupen stängs vid start, kartval blockeras under sessionen och uttryckligt kommunval avbryter redigeringen. P4 ändras inte. [Officiellt lagerbaserat redigeringskontrakt](https://geoman.io/docs/leaflet/modes/edit-mode) och den installerade versionens typer används som underlag.
+
+Kontroll efter redigering: 184/184 runtime-tester, typkontrakt, TypeScript/produktionsbygge och 66/66 lokala Edge-kontroller passerade, med riktiga musdrag, emulerade touchdrag, Avbryt/Esc, Tab/Enter, giltig bekräftelse, syntetiskt ogiltig kopia, popup och kommunbyte/P4. Fysisk mobil och hörnförflyttning helt med tangentbord är inte verifierade/införda. Ta bort område återstår. Area/perimeter och GeographicLib har skjutits upp. Ingen ytterligare commit, push, PR, merge eller publicering ingår.
+
 ## P5.2 – kommungräns som separat visuell referens, 30 november 2026
 
 Gabriela godkänner två separata kartlager: efter ett giltigt eget område behålls senast valda kommungräns som mörkgrön, ofylld och icke-interaktiv referens. Den blå polygonen är ensam aktivt Eget område och behåller befintlig popup. Kommunreferensen ger ingen statistisk eller analytisk koppling till polygonen; `selectDrawnArea()` och P4:s rensning förblir oförändrade. Tidigare kommungeometri och attribution återanvänds utan nya API-anrop. Ingen klippning eller kontroll av inneslutning införs.

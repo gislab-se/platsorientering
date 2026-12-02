@@ -1,7 +1,8 @@
 import 'leaflet/dist/leaflet.css';
 import './style.css';
 import { createMap } from './map/createMap';
-import { DomEvent, geoJSON, popup } from 'leaflet';
+import { Control, DomEvent, geoJSON, popup } from 'leaflet';
+import type { Polygon } from 'leaflet';
 import { createAreaSelection } from './state/areaSelection';
 import { mountMunicipalitySearch } from './ui/municipalitySearch';
 import { createMunicipalityStatistics } from './state/municipalityStatistics';
@@ -10,6 +11,8 @@ import { mountPlaceSearch } from './ui/placeSearch';
 import { mountDrawArea } from './map/drawArea';
 import { mountDrawnAreaPopup } from './map/drawnAreaPopup';
 import { createAreaLayers } from './map/areaLayers';
+import { mountAreaToolbar } from './map/areaToolbar';
+import { mountAreaLegendLayout, renderAreaLegend } from './map/areaLegend';
 
 const mapElement = document.querySelector<HTMLElement>('#map');
 const statusElement = document.querySelector<HTMLElement>('#map-status');
@@ -29,10 +32,12 @@ const queryInput = document.querySelector<HTMLInputElement>('#municipality-query
 const areaSelection = createAreaSelection();
 const statistics = createMunicipalityStatistics();
 const overview = document.querySelector<HTMLElement>('#municipality-overview-content')!;
+let keepMunicipalityReferenceOnClear = false;
 statistics.subscribe(state => {
   const selection = areaSelection.getState();
   renderMunicipalityOverview(overview, state, selection.status === 'ready' ? selection.area.geometrySource : null);
-  if (state.status === 'idle' && selection.status === 'ready' && selection.area.selection.kind === 'drawn') {
+  if (state.status === 'idle' && (keepMunicipalityReferenceOnClear
+    || (selection.status === 'ready' && selection.area.selection.kind === 'drawn'))) {
     overview.textContent = '';
   }
 });
@@ -41,11 +46,34 @@ const { selectMunicipality } = areaSelection;
 const drawArea = mountDrawArea({
   map: leafletMap,
   start: document.querySelector<HTMLButtonElement>('#draw-start')!,
+  edit: document.querySelector<HTMLButtonElement>('#draw-edit')!,
+  remove: document.querySelector<HTMLButtonElement>('#draw-remove')!,
   finish: document.querySelector<HTMLButtonElement>('#draw-finish')!,
   cancel: document.querySelector<HTMLButtonElement>('#draw-cancel')!,
   status: document.querySelector<HTMLElement>('#draw-status')!,
   selectDrawnArea: areaSelection.selectDrawnArea,
+  clearDrawnArea: () => {
+    // Bara denna uttryckliga borttagning behåller kommunens referenslager.
+    // clear() publicerar synkront; övrig rensning behåller sitt tidigare beteende.
+    keepMunicipalityReferenceOnClear = true;
+    try { areaSelection.clear(); }
+    finally { keepMunicipalityReferenceOnClear = false; }
+  },
+  getDrawnGeometry: () => {
+    const selection = areaSelection.getState();
+    return selection.status === 'ready' && selection.area.selection.kind === 'drawn'
+      ? selection.area.geometry : null;
+  },
+  createEditDraft: geometry => {
+    const copy = geoJSON(geometry, {
+      pmIgnore: false,
+      style: { color: '#2563eb', weight: 3, dashArray: '6 4', fillColor: '#93c5fd', fillOpacity: 0.15 },
+    }).getLayers()[0] as Polygon;
+    return copy.addTo(leafletMap);
+  },
 });
+const areaToolbar = mountAreaToolbar(leafletMap, drawArea);
+leafletMap.once('unload', () => areaToolbar.destroy());
 const municipalitySearch = mountMunicipalitySearch({
   form,
   input: queryInput,
@@ -76,6 +104,18 @@ const areaLayers = createAreaLayers(area => {
   }).addTo(leafletMap);
 });
 
+const areaLegend = new Control({ position: 'topright' });
+areaLegend.onAdd = () => {
+  const element = document.createElement('div');
+  renderAreaLegend(element, areaLayers.getLegendState());
+  DomEvent.disableClickPropagation(element);
+  DomEvent.disableScrollPropagation(element);
+  return element;
+};
+areaLegend.addTo(leafletMap);
+const areaLegendLayout = mountAreaLegendLayout(leafletMap, areaLegend.getContainer()!);
+leafletMap.once('unload', () => areaLegendLayout.destroy());
+
 // Kartan och panelen läser samma bekräftade val. Söktexten är en separat fråga.
 areaSelection.subscribe(state => {
   drawArea.setSelectionBusy(state.status === 'loading');
@@ -83,7 +123,9 @@ areaSelection.subscribe(state => {
     municipalitySearch.clearResults();
     placeSearch.clearResults();
   }
-  const boundary = areaLayers.update(state);
+  const boundary = areaLayers.update(state, { keepMunicipalityReference: keepMunicipalityReferenceOnClear });
+  renderAreaLegend(areaLegend.getContainer()!, areaLayers.getLegendState());
+  areaLegendLayout.update();
   selectionStatus.removeAttribute('aria-busy');
   analysis.textContent = 'Analysfunktioner är planerade och ännu inte tillgängliga.';
   if (state.status === 'ready' && boundary) {
@@ -124,7 +166,7 @@ areaSelection.subscribe(state => {
     selectionStatus.textContent = 'Hämtar kommun…';
     selectionStatus.setAttribute('aria-busy', 'true');
   } else if (state.status === 'idle') {
-    selectionStatus.textContent = 'Ingen kommun vald.';
+    selectionStatus.textContent = keepMunicipalityReferenceOnClear ? 'Inget område valt.' : 'Ingen kommun vald.';
   } else if (state.status === 'empty' || state.status === 'error') {
     selectionStatus.textContent = state.message;
   }
