@@ -3,6 +3,7 @@ import './style.css';
 import { createMap } from './map/createMap';
 import { Control, DomEvent, geoJSON, popup } from 'leaflet';
 import type { Polygon } from 'leaflet';
+import type { AreaOfInterest } from './domain/contracts';
 import { createAreaSelection } from './state/areaSelection';
 import { mountMunicipalitySearch } from './ui/municipalitySearch';
 import { createMunicipalityStatistics } from './state/municipalityStatistics';
@@ -26,44 +27,30 @@ const { resetView, leafletMap } = createMap(mapElement, statusElement);
 resetButton.addEventListener('click', resetView);
 
 const selectionStatus = document.querySelector<HTMLElement>('#selection-status')!;
+const drawnSelectionSection = document.querySelector<HTMLElement>('#drawn-area-selection')!;
+const municipalitySection = document.querySelector<HTMLElement>('#municipality-overview')!;
+const municipalitySelectionStatus = document.querySelector<HTMLElement>('#municipality-selection-status')!;
 const analysis = document.querySelector<HTMLElement>('#analysis-status')!;
 const form = document.querySelector<HTMLFormElement>('#municipality-form')!;
 const queryInput = document.querySelector<HTMLInputElement>('#municipality-query')!;
 const areaSelection = createAreaSelection();
 const statistics = createMunicipalityStatistics();
 const overview = document.querySelector<HTMLElement>('#municipality-overview-content')!;
-let keepMunicipalityReferenceOnClear = false;
-statistics.subscribe(state => {
+function renderOverview() {
   const selection = areaSelection.getState();
-  renderMunicipalityOverview(overview, state, selection.status === 'ready' ? selection.area.geometrySource : null);
-  if (state.status === 'idle' && (keepMunicipalityReferenceOnClear
-    || (selection.status === 'ready' && selection.area.selection.kind === 'drawn'))) {
-    overview.textContent = '';
-  }
-});
+  renderMunicipalityOverview(overview, statistics.getState(),
+    selection.status === 'ready' ? selection.area.geometrySource : null,
+    { hasDrawnArea: Boolean(areaSelection.getDrawnArea()) });
+}
+statistics.subscribe(renderOverview);
 areaSelection.subscribe(state => { void statistics.updateSelection(state); });
 const { selectMunicipality } = areaSelection;
 const drawArea = mountDrawArea({
   map: leafletMap,
-  start: document.querySelector<HTMLButtonElement>('#draw-start')!,
-  edit: document.querySelector<HTMLButtonElement>('#draw-edit')!,
-  remove: document.querySelector<HTMLButtonElement>('#draw-remove')!,
-  finish: document.querySelector<HTMLButtonElement>('#draw-finish')!,
-  cancel: document.querySelector<HTMLButtonElement>('#draw-cancel')!,
   status: document.querySelector<HTMLElement>('#draw-status')!,
   selectDrawnArea: areaSelection.selectDrawnArea,
-  clearDrawnArea: () => {
-    // Bara denna uttryckliga borttagning behåller kommunens referenslager.
-    // clear() publicerar synkront; övrig rensning behåller sitt tidigare beteende.
-    keepMunicipalityReferenceOnClear = true;
-    try { areaSelection.clear(); }
-    finally { keepMunicipalityReferenceOnClear = false; }
-  },
-  getDrawnGeometry: () => {
-    const selection = areaSelection.getState();
-    return selection.status === 'ready' && selection.area.selection.kind === 'drawn'
-      ? selection.area.geometry : null;
-  },
+  clearDrawnArea: areaSelection.clearDrawnArea,
+  getDrawnGeometry: () => areaSelection.getDrawnArea()?.geometry ?? null,
   createEditDraft: geometry => {
     const copy = geoJSON(geometry, {
       pmIgnore: false,
@@ -116,60 +103,76 @@ areaLegend.addTo(leafletMap);
 const areaLegendLayout = mountAreaLegendLayout(leafletMap, areaLegend.getContainer()!);
 leafletMap.once('unload', () => areaLegendLayout.destroy());
 
-// Kartan och panelen läser samma bekräftade val. Söktexten är en separat fråga.
+// Kommun/P4 och eget område har oberoende prenumerationer och lager.
+function refreshLegend() {
+  renderAreaLegend(areaLegend.getContainer()!, areaLayers.getLegendState());
+  areaLegendLayout.update();
+}
+function renderSelection() {
+  const state = areaSelection.getState();
+  const drawn = areaSelection.getDrawnArea();
+  const municipality = state.status === 'ready' ? state.area : null;
+  drawnSelectionSection.hidden = !drawn;
+  selectionStatus.textContent = drawn ? 'Bekräftat' : '';
+  municipalitySection.hidden = !municipality;
+  municipalitySelectionStatus.hidden = Boolean(municipality);
+  municipalitySelectionStatus.removeAttribute('aria-busy');
+  if (state.status === 'loading' || (state.status === 'ready' && state.pendingMunicipality)) {
+    municipalitySelectionStatus.setAttribute('aria-busy', 'true');
+  }
+  analysis.textContent = 'Analysfunktioner är planerade och ännu inte tillgängliga.';
+  if (drawn || municipality) {
+    analysis.textContent = drawn
+      ? 'Område: Eget område. Kommunöversikt gäller enbart den valda kommunen, inte det ritade området. Befolkningsanalys för ritade områden är ännu inte tillgänglig.'
+      : `Område: ${municipality!.name}. Kommunstatistiken visas i Kommunöversikt. Analys av befolkningsrutor kommer senare.`;
+  }
+  if (state.status === 'loading') municipalitySelectionStatus.textContent = 'Hämtar kommun…';
+  else if (state.status === 'empty' || state.status === 'error') municipalitySelectionStatus.textContent = state.message;
+  else municipalitySelectionStatus.textContent = 'Ingen kommun vald.';
+}
+let renderedMunicipality: AreaOfInterest | undefined;
 areaSelection.subscribe(state => {
-  drawArea.setSelectionBusy(state.status === 'loading');
-  if (state.status === 'loading') {
+  const busy = state.status === 'loading' || (state.status === 'ready' && Boolean(state.pendingMunicipality));
+  drawArea.setSelectionBusy(busy, {
+    message: state.status === 'ready' ? state.selectionError
+      : state.status === 'error' || state.status === 'empty' ? state.message : undefined,
+  });
+  if (busy) {
     municipalitySearch.clearResults();
     placeSearch.clearResults();
   }
-  const boundary = areaLayers.update(state, { keepMunicipalityReference: keepMunicipalityReferenceOnClear });
-  renderAreaLegend(areaLegend.getContainer()!, areaLayers.getLegendState());
-  areaLegendLayout.update();
-  selectionStatus.removeAttribute('aria-busy');
-  analysis.textContent = 'Analysfunktioner är planerade och ännu inte tillgängliga.';
-  if (state.status === 'ready' && boundary) {
-    const { area } = state;
-    const code = area.selection.kind === 'municipality' ? area.selection.municipalityCode : '';
-    if (area.selection.kind === 'drawn') {
-      const content = document.createElement('section');
-      const title = document.createElement('h3');
-      title.textContent = 'Eget område';
-      const status = document.createElement('span');
-      status.className = 'drawn-area-popup-status';
-      status.textContent = 'Bekräftat';
-      const description = document.createElement('p');
-      description.textContent = 'Ingen kommunstatistik för det ritade området. Befolkningsanalys är ännu inte tillgänglig.';
-      content.append(title, status, description);
-      mountDrawnAreaPopup({
-        map: leafletMap, layer: boundary,
-        popup: popup({ className: 'drawn-area-popup', maxWidth: 240 }).setContent(content),
-        isDrawing: drawArea.blocksMapSelection,
-        // Leaflets implementation tar även emot sitt inpackade mushändelseobjekt.
-        stopPropagation: event => DomEvent.stopPropagation(event as unknown as Event),
-      });
-    }
-    if (area.selection.kind === 'municipality') {
-      leafletMap.fitBounds(boundary.getBounds(), { padding: [24, 24], maxZoom: 11 });
-    }
-    const selectionLabel = document.createElement('span');
-    selectionLabel.className = 'selected-municipality-label';
-    selectionLabel.textContent = area.selection.kind === 'municipality' ? 'VALD KOMMUN' : 'VALT OMRÅDE';
-    const selectionName = document.createElement('span');
-    selectionName.className = 'selected-municipality-name';
-    selectionName.textContent = area.selection.kind === 'municipality' ? `${area.name} (${code})` : area.name;
-    selectionStatus.replaceChildren(selectionLabel, selectionName);
-    analysis.textContent = area.selection.kind === 'municipality'
-      ? `Område: ${area.name}. Kommunstatistiken visas i Kommunöversikt. Analys av befolkningsrutor kommer senare.`
-      : 'Område: Eget område. Befolkningsanalys för ritade områden är ännu inte tillgänglig.';
-  } else if (state.status === 'loading') {
-    selectionStatus.textContent = 'Hämtar kommun…';
-    selectionStatus.setAttribute('aria-busy', 'true');
-  } else if (state.status === 'idle') {
-    selectionStatus.textContent = keepMunicipalityReferenceOnClear ? 'Inget område valt.' : 'Ingen kommun vald.';
-  } else if (state.status === 'empty' || state.status === 'error') {
-    selectionStatus.textContent = state.message;
+  const boundary = areaLayers.updateMunicipality(state);
+  const municipality = state.status === 'ready' ? state.area : undefined;
+  if (municipality && municipality !== renderedMunicipality && boundary) {
+    leafletMap.fitBounds(boundary.getBounds(), { padding: [24, 24], maxZoom: 11 });
   }
+  renderedMunicipality = municipality;
+  refreshLegend();
+  renderSelection();
+});
+areaSelection.subscribeDrawnArea(area => {
+  renderOverview();
+  const boundary = areaLayers.updateDrawnArea(area);
+  if (area && boundary) {
+    const content = document.createElement('section');
+    const title = document.createElement('h3');
+    title.textContent = 'Eget område';
+    const status = document.createElement('span');
+    status.className = 'drawn-area-popup-status';
+    status.textContent = 'Bekräftat';
+    const description = document.createElement('p');
+    description.textContent = 'Ingen kommunstatistik för det ritade området. Befolkningsanalys är ännu inte tillgänglig.';
+    content.append(title, status, description);
+    mountDrawnAreaPopup({
+      map: leafletMap, layer: boundary,
+      popup: popup({ className: 'drawn-area-popup', maxWidth: 240 }).setContent(content),
+      isDrawing: drawArea.blocksMapSelection,
+      // Leaflets implementation tar även emot sitt inpackade mushändelseobjekt.
+      stopPropagation: event => DomEvent.stopPropagation(event as unknown as Event),
+    });
+  }
+  refreshLegend();
+  renderSelection();
 });
 
 leafletMap.on('click', event => {

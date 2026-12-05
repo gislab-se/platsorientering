@@ -7,49 +7,42 @@ export interface AreaLegendState {
   hasDrawnArea: boolean;
 }
 
-/** Kartvisning enbart: kommunreferensen är aldrig ett andra aktivt områdesval. */
+/** Oberoende kartlager. Kommunbyte rör aldrig det bekräftade blå lagret. */
 export function createAreaLayers(createLayer: (area: AreaOfInterest) => GeoJSON) {
   let municipality: GeoJSON | undefined;
+  let municipalityArea: AreaOfInterest | undefined;
   let drawn: GeoJSON | undefined;
-  let municipalityInfo: AreaLegendState['municipality'] = null;
+  let drawnArea: AreaOfInterest | null = null;
 
-  function clear() {
-    drawn?.remove();
-    municipality?.remove();
-    drawn = undefined;
-    municipality = undefined;
-    municipalityInfo = null;
+  function styleMunicipality() {
+    municipality?.setStyle({ fill: !drawn });
+    if (drawn) municipality?.bringToBack();
   }
 
-  function update(state: AreaSelectionState, options: { keepMunicipalityReference?: boolean } = {}): GeoJSON | undefined {
-    if (state.status !== 'ready') {
-      if (state.status === 'idle' && options.keepMunicipalityReference && drawn) {
-        drawn.remove();
-        drawn = undefined;
-        return;
-      }
-      clear();
-      return;
-    }
-    if (state.area.selection.kind === 'municipality') {
-      clear();
-      municipality = createLayer(state.area);
-      municipalityInfo = { name: state.area.name, role: 'selected' };
-      return municipality;
-    }
+  function updateMunicipality(state: AreaSelectionState): GeoJSON | undefined {
+    const area = state.status === 'ready' ? state.area : undefined;
+    if (area === municipalityArea) return municipality;
+    municipality?.remove();
+    municipalityArea = area;
+    municipality = area ? createLayer(area) : undefined;
+    styleMunicipality();
+    return municipality;
+  }
+
+  function updateDrawnArea(area: AreaOfInterest | null): GeoJSON | undefined {
+    if (area === drawnArea) return drawn;
     drawn?.remove();
-    // Behåll samma kommungeometri och attribution, men bara som kontur.
-    municipality?.setStyle({ fill: false });
-    municipality?.bringToBack();
-    if (municipalityInfo) municipalityInfo = { ...municipalityInfo, role: 'reference' };
-    drawn = createLayer(state.area);
+    drawnArea = area;
+    drawn = area ? createLayer(area) : undefined;
+    styleMunicipality();
     return drawn;
   }
 
   return {
-    update,
+    updateMunicipality, updateDrawnArea,
     getLegendState: (): AreaLegendState => ({
-      municipality: municipality && municipalityInfo ? { ...municipalityInfo } : null,
+      municipality: municipality && municipalityArea
+        ? { name: municipalityArea.name, role: drawn ? 'reference' : 'selected' } : null,
       hasDrawnArea: Boolean(drawn),
     }),
   };

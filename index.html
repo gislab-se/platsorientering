@@ -28,15 +28,8 @@
           <ul id="municipality-results" aria-label="Sökresultat för kommuner"></ul>
           <div class="draw-area" role="group" aria-labelledby="draw-area-heading">
             <h3 id="draw-area-heading"><span aria-hidden="true">◇</span> Rita eget område</h3>
-            <div class="draw-area-actions">
-              <button id="draw-start" type="button" aria-pressed="false" aria-describedby="draw-help">Rita område</button>
-              <button id="draw-edit" type="button" disabled aria-pressed="false" aria-describedby="draw-help">Redigera område</button>
-              <button id="draw-remove" type="button" disabled>Ta bort område</button>
-              <button id="draw-finish" type="button" disabled>Klar</button>
-              <button id="draw-cancel" type="button" disabled>Avbryt</button>
-            </div>
-            <p id="draw-help">Rita en polygon eller redigera dess hörn och bekräfta med Klar. Avbryt eller Esc behåller tidigare val. Kommunstatistiken behålls tills en giltig polygon bekräftas.</p>
-            <p id="draw-status" role="status" aria-live="polite"></p>
+            <p id="draw-help">Använd verktygen till vänster på kartan. Bekräfta med Klar. Avbryt eller Esc behåller föregående område.</p>
+            <p id="draw-status" role="status" aria-live="polite" tabindex="-1"></p>
           </div>
           <details class="place-search">
             <summary>Sök ort eller plats</summary>
@@ -52,12 +45,17 @@
             <ul id="place-results" aria-label="Platsträffar per kommun"></ul>
             <p id="place-attribution" class="source-note"></p>
           </details>
-          <p id="selection-status" role="status">Ingen kommun vald.</p>
-          <div role="region" aria-label="Kommunstatistik för vald kommun">
+          <section id="drawn-area-selection" class="selection-section" aria-labelledby="drawn-area-selection-heading" hidden>
+            <h3 id="drawn-area-selection-heading">Eget område</h3>
+            <p id="selection-status" role="status">Bekräftat</p>
+          </section>
+          <section id="municipality-overview" class="selection-section" aria-labelledby="municipality-overview-heading" hidden>
             <div id="municipality-overview-content" role="status" aria-live="polite">
+              <h3 id="municipality-overview-heading">Vald kommun</h3>
               <p>Kommunstatistiken har ännu inte lästs in.</p>
             </div>
-          </div>
+          </section>
+          <p id="municipality-selection-status" role="status">Ingen kommun vald.</p>
           <p class="source-note">Flera kommuner och regioner kommer i senare steg.</p>
         </section>
         <section aria-labelledby="data-heading">

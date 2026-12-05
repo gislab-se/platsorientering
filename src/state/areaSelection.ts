@@ -2,12 +2,13 @@ import type { AreaOfInterest, SourceCrs } from '../domain/contracts.ts';
 import { parseWgs84AreaGeometry } from '../domain/validation.ts';
 import { lookupMunicipality } from '../providers/municipalityLookup.ts';
 import { fetchMunicipalityBoundary } from '../providers/municipalityBoundary.ts';
+import { createMunicipalityBoundaryClient } from '../providers/municipalityBoundaryClient.ts';
 
 export type MunicipalitySelection = string | { lat: number; lon: number };
 export type AreaSelectionState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'ready'; area: AreaOfInterest }
+  | { status: 'ready'; area: AreaOfInterest; pendingMunicipality?: true; selectionError?: string }
   | { status: 'empty'; message: string }
   | { status: 'error'; message: string };
 
@@ -16,13 +17,21 @@ interface Providers {
   boundary: typeof fetchMunicipalityBoundary;
 }
 
-/** Gemensamt områdesval, oberoende av DOM/Leaflet. Rit-UI ansluts i ett senare steg. */
+/** Oberoende bekräftade val för kommun/P4 respektive eget område, utan DOM/Leaflet. */
 export function createAreaSelection(providers: Providers = {
   lookup: lookupMunicipality, boundary: fetchMunicipalityBoundary,
 }) {
   let state: AreaSelectionState = { status: 'idle' };
+  let drawnArea: AreaOfInterest | null = null;
+  const drawnListeners = new Set<(area: AreaOfInterest | null) => void>();
+  const publishDrawn = (area: AreaOfInterest | null) => {
+    drawnArea = area;
+    for (const listener of drawnListeners) listener(area);
+  };
   let requestId = 0;
   let controller: AbortController | undefined;
+  const boundaries = createMunicipalityBoundaryClient(providers.boundary);
+  let pendingSelection: { code: string | null; promise: Promise<void> } | undefined;
   const listeners = new Set<(state: AreaSelectionState) => void>();
   const publish = (next: AreaSelectionState) => {
     state = next;
@@ -33,6 +42,7 @@ export function createAreaSelection(providers: Providers = {
     requestId++;
     controller?.abort();
     controller = undefined;
+    pendingSelection = undefined;
   }
 
   // Anroparen måste belägga geometrins CRS. Ingen geocode-koordinat används här.
@@ -46,28 +56,41 @@ export function createAreaSelection(providers: Providers = {
       return { ok: false, message: `Det ritade området kunde inte väljas: ${
         error instanceof Error ? error.message : 'Ogiltig geometri.'}` };
     }
-    cancelPendingSelection();
-    publish({ status: 'ready', area: {
+    publishDrawn({
       // Ett enda aktivt eget område; detta är inte ett externt plats-ID.
       id: 'drawn:active', name: 'Eget område', selection: { kind: 'drawn' },
       geometry: validated,
       geometryVintage: { status: 'unknown', reason: 'Användarritad geometri utan officiell årgång.' },
       geometrySource: null,
-    } });
+    });
     return { ok: true };
   }
 
+  // Rensar enbart kommunkanalen; eget område har separat clearDrawnArea().
   function clear() {
     cancelPendingSelection();
     publish({ status: 'idle' });
   }
 
-  async function selectMunicipality(selection: MunicipalitySelection) {
+  function selectMunicipality(selection: MunicipalitySelection): Promise<void> {
+    if (typeof selection === 'string' && pendingSelection?.code === selection) return pendingSelection.promise;
+    const promise = runMunicipalitySelection(selection);
+    const entry = { code: typeof selection === 'string' ? selection : null, promise };
+    pendingSelection = entry;
+    const finished = () => { if (pendingSelection === entry) pendingSelection = undefined; };
+    void promise.then(finished, finished);
+    return promise;
+  }
+
+  async function runMunicipalitySelection(selection: MunicipalitySelection) {
     cancelPendingSelection();
     const currentRequest = requestId;
     controller = new AbortController();
     const { signal } = controller;
-    publish({ status: 'loading' });
+    const previousMunicipality = state.status === 'ready' ? state.area : undefined;
+    publish(previousMunicipality ? { status: 'ready', area: previousMunicipality, pendingMunicipality: true } : { status: 'loading' });
+    const failed = (message: string, status: 'empty' | 'error' = 'error') => publish(previousMunicipality
+      ? { status: 'ready', area: previousMunicipality, selectionError: message } : { status, message });
     try {
       let code: string;
       let lookupAttribution: readonly string[] = [];
@@ -78,7 +101,7 @@ export function createAreaSelection(providers: Providers = {
           (input, init) => fetch(input, { ...init, signal }));
         if (currentRequest !== requestId) return;
         if (result.status === 'empty') {
-          publish({ status: 'empty', message: 'Ingen kommun hittades vid den punkten. Klicka inom Sverige.' });
+          failed('Ingen kommun hittades vid den punkten. Klicka inom Sverige.', 'empty');
           return;
         }
         if (result.status === 'error') throw new Error(result.error.message);
@@ -86,7 +109,8 @@ export function createAreaSelection(providers: Providers = {
         code = result.data.kommunkod;
         lookupAttribution = result.data.attribution;
       }
-      const result = await providers.boundary(code, signal);
+      if (pendingSelection && currentRequest === requestId) pendingSelection.code = code;
+      const { data: result, retrievedAt } = await boundaries.get(code, signal);
       if (currentRequest !== requestId) return;
       const area: AreaOfInterest = {
         id: `municipality:${result.municipality.kommunkod}`,
@@ -100,7 +124,7 @@ export function createAreaSelection(providers: Providers = {
           license: { status: 'unknown', reason: 'Ingen namngiven licens bekräftad; leverantörens visningsvillkor gäller.' },
           attribution: { status: 'known', value: [...new Set([...lookupAttribution, ...result.municipality.attribution])] },
           referenceTime: { status: 'unknown', reason: 'Kommungränsens referenstid är inte bekräftad.' },
-          retrievedAt: { status: 'known', value: new Date().toISOString() },
+          retrievedAt: { status: 'known', value: retrievedAt },
           // Gäller polygonendpointen, inte lookup-koordinaternas obekräftade CRS.
           sourceCrs: { status: 'known', identifier: 'EPSG:4326', axisOrder: 'longitude-latitude' },
           geographicCoverage: { status: 'known', value: {
@@ -112,13 +136,20 @@ export function createAreaSelection(providers: Providers = {
       publish({ status: 'ready', area });
     } catch (error) {
       if (currentRequest !== requestId) return;
-      publish({ status: 'error', message: error instanceof Error ? error.message : 'Kommunen kunde inte hämtas. Försök igen.' });
+      failed(error instanceof Error ? error.message : 'Kommunen kunde inte hämtas. Försök igen.');
     }
   }
 
   return {
     getState: () => state,
     selectMunicipality, selectDrawnArea, clear,
+    getDrawnArea: () => drawnArea,
+    clearDrawnArea: () => publishDrawn(null),
+    subscribeDrawnArea(listener: (area: AreaOfInterest | null) => void) {
+      drawnListeners.add(listener);
+      listener(drawnArea);
+      return () => { drawnListeners.delete(listener); };
+    },
     subscribe(listener: (state: AreaSelectionState) => void) {
       listeners.add(listener);
       listener(state);

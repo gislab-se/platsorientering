@@ -12,6 +12,7 @@ export type MunicipalityStatisticsState =
 // Följer P3:s bekräftade val. Äger statistikens anrop, aldrig kommunvalet.
 export function createMunicipalityStatistics(fetchStatistics = fetchTab628Statistics) {
   let state: MunicipalityStatisticsState = { status: 'idle' };
+  let selectedArea: Extract<AreaSelectionState, { status: 'ready' }>['area'] | undefined;
   let requestId = 0;
   let controller: AbortController | undefined;
   const listeners = new Set<(state: MunicipalityStatisticsState) => void>();
@@ -20,6 +21,10 @@ export function createMunicipalityStatistics(fetchStatistics = fetchTab628Statis
     for (const listener of listeners) listener(state);
   };
   async function updateSelection(selection: AreaSelectionState) {
+    const nextArea = selection.status === 'ready' ? selection.area : undefined;
+    // Väntan/fel med samma bekräftade kommun startar inte om P4.
+    if (nextArea && nextArea === selectedArea) return;
+    selectedArea = nextArea;
     const current = ++requestId;
     controller?.abort();
     controller = undefined;

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMunicipalityStatistics } from '../src/state/municipalityStatistics.ts';
 import { createAreaSelection } from '../src/state/areaSelection.ts';
+import { BoundaryRateLimitError } from '../src/providers/municipalityBoundary.ts';
 
 const selection = (code = '0380') => ({ status: 'ready', area: {
   name: `Kommun ${code}`, selection: { kind: 'municipality', municipalityCode: code },
@@ -91,8 +92,8 @@ test('samma P3-prenumeration ger statistik efter sökval och kartval; SCB-fel ä
   const codes = [];
   const area = createAreaSelection({
     lookup: async () => ({ status: 'ready', data: { kommunkod: '1280', attribution: [] } }),
-    boundary: async code => ({ municipality: { kommunkod: code, kommunnamn: `Kommun ${code}`, attribution: [] },
-      geometry: { type: 'Polygon', coordinates: [] } }),
+    boundary: async code => ({ municipality: { kommunkod: code, lanskod: '03', kommunnamn: `Kommun ${code}`, attribution: [] },
+      geometry: drawnPolygon() }),
   });
   const statistics = createMunicipalityStatistics(async code => { codes.push(code); throw new Error('SCB-fel'); });
   const tasks = [];
@@ -115,12 +116,32 @@ const drawnPolygon = () => ({ type: 'Polygon', coordinates: [
 const createAreas = () => createAreaSelection({
   lookup: () => assert.fail('Inget kommunuppslag för kodval eller ritad geometri'),
   boundary: async code => ({
-    municipality: { kommunkod: code, kommunnamn: `Kommun ${code}`, attribution: [] },
+    municipality: { kommunkod: code, lanskod: '03', kommunnamn: `Kommun ${code}`, attribution: [] },
     geometry: drawnPolygon(),
   }),
 });
 
-test('verklig valkanal rensar färdig P4-statistik vid ritning, redigering och radering', async () => {
+test('gräns-429 spärrar inte SCB/P4 för en cachad kommun', async () => {
+  const boundaryCalls = [], scbCalls = [];
+  const area = createAreaSelection({ lookup: () => assert.fail('Inget uppslag'), boundary: async code => {
+    boundaryCalls.push(code);
+    if (code === '1280') throw new BoundaryRateLimitError(Date.now() + 60000);
+    return { municipality: { kommunkod: code, lanskod: '03', kommunnamn: 'Testkommun', attribution: [] }, geometry: drawnPolygon() };
+  } });
+  const stats = createMunicipalityStatistics(async code => { scbCalls.push(code); return { municipalityCode: code }; });
+  const tasks = [];
+  area.subscribe(state => tasks.push(stats.updateSelection(state)));
+  await area.selectMunicipality('0380'); await Promise.all(tasks);
+  await area.selectMunicipality('1280'); await Promise.all(tasks);
+  assert.equal(area.getState().status, 'ready');
+  assert.match(area.getState().selectionError, /429/);
+  await area.selectMunicipality('0380'); await Promise.all(tasks);
+  assert.equal(stats.getState().status, 'ready');
+  assert.deepEqual(boundaryCalls, ['0380', '1280']);
+  assert.deepEqual(scbCalls, ['0380', '0380']);
+});
+
+test('verklig kommunkanal bevarar exakt P4-statistik vid ritning, redigering och radering', async () => {
   const area = createAreas();
   const codes = [];
   const statistics = createMunicipalityStatistics(async code => {
@@ -131,14 +152,15 @@ test('verklig valkanal rensar färdig P4-statistik vid ritning, redigering och r
   await area.selectMunicipality('0380');
   await Promise.all(tasks);
   assert.equal(statistics.getState().status, 'ready');
+  const previousStats = statistics.getState();
   area.selectDrawnArea(drawnPolygon(), drawnCrs);
-  assert.deepEqual(statistics.getState(), { status: 'idle' });
+  assert.equal(statistics.getState(), previousStats);
   const edited = drawnPolygon();
   edited.coordinates[0][1][0] = 18;
   area.selectDrawnArea(edited, drawnCrs);
-  assert.deepEqual(statistics.getState(), { status: 'idle' });
-  area.clear();
-  assert.deepEqual(statistics.getState(), { status: 'idle' });
+  assert.equal(statistics.getState(), previousStats);
+  area.clearDrawnArea();
+  assert.equal(statistics.getState(), previousStats);
   assert.deepEqual(codes, ['0380'], 'Ritning får inte starta nya SCB-anrop');
   await area.selectMunicipality('0180');
   await Promise.all(tasks);
@@ -147,43 +169,67 @@ test('verklig valkanal rensar färdig P4-statistik vid ritning, redigering och r
   unsubscribe();
 });
 
-for (const next of ['drawn', 'cleared', 'municipality']) {
-  for (const outcome of ['resolve', 'reject']) {
-    test(`sent SCB-${outcome} ignoreras efter ritning och ${next}`, async () => {
-      const wait = deferred();
-      const area = createAreas();
-      let oldSignal;
-      const codes = [];
-      const statistics = createMunicipalityStatistics((code, signal) => {
-        codes.push(code);
-        if (code === '0380') { oldSignal = signal; return wait.promise; }
-        return Promise.resolve({ municipalityCode: code });
-      });
-      const tasks = [];
-      const unsubscribe = area.subscribe(state => tasks.push(statistics.updateSelection(state)));
-      await area.selectMunicipality('0380');
-      assert.equal(statistics.getState().status, 'loading');
-      area.selectDrawnArea(drawnPolygon(), drawnCrs);
-      assert.equal(oldSignal.aborted, true);
-      assert.deepEqual(statistics.getState(), { status: 'idle' });
-      if (next === 'cleared') area.clear();
-      if (next === 'municipality') await area.selectMunicipality('0180');
-      const expectedArea = area.getState();
-      if (outcome === 'resolve') wait.resolve({ municipalityCode: '0380' });
-      else wait.reject(new Error('Gammalt SCB-fel'));
-      await Promise.all(tasks);
-      assert.equal(area.getState(), expectedArea);
-      if (next === 'municipality') {
-        assert.equal(statistics.getState().statistics.municipalityCode, '0180');
-        assert.deepEqual(codes, ['0380', '0180']);
-      } else {
-        assert.deepEqual(statistics.getState(), { status: 'idle' });
-        assert.deepEqual(codes, ['0380']);
-      }
-      unsubscribe();
+for (const outcome of ['resolve', 'reject']) {
+  test(`kommunbyte ignorerar sent SCB-${outcome} medan blå polygon består`, async () => {
+    const wait = deferred(), area = createAreas(), codes = [];
+    let oldSignal;
+    const statistics = createMunicipalityStatistics((code, signal) => {
+      codes.push(code);
+      if (code === '0380') { oldSignal = signal; return wait.promise; }
+      return Promise.resolve({ municipalityCode: code });
     });
-  }
+    const tasks = [];
+    area.subscribe(state => tasks.push(statistics.updateSelection(state)));
+    await area.selectMunicipality('0380');
+    area.selectDrawnArea(drawnPolygon(), drawnCrs);
+    const blue = area.getDrawnArea();
+    assert.equal(oldSignal.aborted, false, 'Polygonval får inte avbryta kommunens statistik');
+    await area.selectMunicipality('0180');
+    assert.equal(oldSignal.aborted, true);
+    if (outcome === 'resolve') wait.resolve({ municipalityCode: '0380' });
+    else wait.reject(new Error('Gammalt SCB-fel'));
+    await Promise.all(tasks);
+    assert.equal(statistics.getState().statistics.municipalityCode, '0180');
+    assert.equal(area.getDrawnArea(), blue);
+    assert.deepEqual(codes, ['0380', '0180']);
+  });
 }
+
+test('kommunfel behåller färdig P4 och startar inte om SCB under väntan eller fel', async () => {
+  const wait = deferred(), codes = [];
+  const area = createAreaSelection({ lookup: () => assert.fail('Inget uppslag'), boundary: code => code === '0380'
+    ? Promise.resolve({ municipality: { kommunkod: code, lanskod: '03', kommunnamn: 'A', attribution: [] }, geometry: drawnPolygon() }) : wait.promise });
+  const statistics = createMunicipalityStatistics(async code => { codes.push(code); return { municipalityCode: code }; });
+  const tasks = [];
+  area.subscribe(state => tasks.push(statistics.updateSelection(state)));
+  await area.selectMunicipality('0380'); await Promise.all(tasks);
+  const previous = statistics.getState();
+  const pending = area.selectMunicipality('0180');
+  assert.equal(statistics.getState(), previous);
+  wait.reject(new BoundaryRateLimitError(Date.now() + 60000));
+  await pending; await Promise.all(tasks);
+  assert.equal(statistics.getState(), previous);
+  assert.deepEqual(codes, ['0380']);
+});
+
+test('pågående P4 för tidigare kommun kan slutföras även när nästa gränsval misslyckas', async () => {
+  const wait = deferred(), area = createAreaSelection({ lookup: () => assert.fail('Inget uppslag'), boundary: async code => {
+    if (code === '0180') throw new Error('Tillfälligt fel');
+    return { municipality: { kommunkod: code, lanskod: '03', kommunnamn: 'Tidigare kommun', attribution: [] }, geometry: drawnPolygon() };
+  } });
+  let signal, calls = 0;
+  const statistics = createMunicipalityStatistics((_code, currentSignal) => {
+    signal = currentSignal; calls++; return wait.promise;
+  });
+  const tasks = [];
+  area.subscribe(state => tasks.push(statistics.updateSelection(state)));
+  await area.selectMunicipality('0380');
+  await area.selectMunicipality('0180');
+  assert.equal(signal.aborted, false);
+  wait.resolve({ municipalityCode: '0380' }); await Promise.all(tasks);
+  assert.equal(statistics.getState().statistics.municipalityCode, '0380');
+  assert.equal(calls, 1);
+});
 
 test('avvisad ritad geometri bevarar både kommunval och färdig P4-statistik', async () => {
   const area = createAreas();

@@ -1,5 +1,13 @@
 # Datakällor och API-utvärdering
 
+## P5.2 – lokal gränsklient, cache och simulerad 429-kontroll, 4 december 2026
+
+Kommungränskällan är fortsatt `GET https://api.kart-api.se/v1/kommun/{kommunkod}` med samma parser, verifierat EPSG:4326/longitud–latitud och oförändrade osäkerheter om årgång/licens. Ny klient återanvänder enbart efterfrågade, framgångsrikt validerade gränser i minnet under sidans livstid. Ingen databas, förladdning, rådataexport eller beständig lagring införs. Attribution, källuppgifter och ursprunglig hämtningstid följer cacheläsningen. Cache är inte ett nytt källuttag och får därför inte en ny retrievedAt. Fel, abort och ogiltig geometri cachas inte.
+
+HTTP 429 och Retry-After provades med simulerade Response-objekt och kontrollerad klocka: heltalssekunder, HTTP-datum (inklusive äldre datumformat), förfluten tid, noll, saknat/felaktigt värde, väntan/utgång utan automatisk retry och cacheåtkomst under spärr. Underlaget för headerformatet är [RFC 9110 §10.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3), läst 4 december 2026. Ingen ny kart-api- eller SCB-hämtning gjordes. Spärren omfattar bara nya gränshämtningar via klienten; den överförs inte till andra endpoints/tjänster. CORS kan göra Retry-After otillgängligt för klientkod; tillgången hos det verkliga API:t är inte verifierad.
+
+I lokal Edge gav 18 klientkontroller godkänt med alla API-begäranden fångade via CDP Fetch och besvarade lokalt. Kommungeometrierna var uttryckligen syntetiska och representerar inte kommunernas verkliga gränser. SCB svarades med befintlig CC0-fixtur begränsad till efterfrågad kommun, utan liveanrop. Ytterligare 37 API-fria GIS-/toolbar-kontroller passerade. Detta belägger cache-/urvals-/felbeteende, inte verklig API-kvot, CORS, geografisk noggrannhet eller att tidigare HTTP 429 har upphört. Fysisk mobil är inte provad.
+
 ## P5.2 – användarritad geometri och ritprov, 30 november 2026
 
 Det första riktiga ritflödet använder befintlig Leaflet 1.9.4 och Geoman Free 2.20.8. Geometrin hämtas från ritlagrets `toGeoJSON(false)`, alltså Leaflets GeoJSON-kontrakt med WGS84 och longitud före latitud. Ingen koordinat hämtas från geocode, och inget okänt CRS ometiketteras. Området har användarritad geometri, `geometrySource = null` och uttryckligen okänd officiell årgång enligt befintligt kontrakt. En särskild kontroll av enkel Polygon utan hål görs före bekräftelse. Inga nya källor, beroenden, statistiska beräkningar eller licensantaganden införs.
