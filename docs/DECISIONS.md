@@ -1,5 +1,25 @@
 # Beslut och öppna frågor
 
+## P5.1 – kompakt lista utan ny infrastruktur, 8 december 2026
+
+Efter egen godkänd Edge-kontroll ber Gabriela om en kompaktare resultatlista och en bedömning av vad som saknas för verklig sökning. Bara listpresentationen ändras: kort namn-/kontextetikett, kommun/län, mindre typ-/OSM-rad och bevarad full tillgänglig kontext. Platsdata, markörer, val, P4 och P5.2 lämnas orörda. TypeScript och 28/28 lokala Edge-kontroller passerade. Ingen ny bibliotek-/API-undersökning, livehämtning eller infrastruktur införs. Kärnan är inte en färdig driftsatt tjänst: hosting, verklig lagrings-/låskoppling, HTTP-transport/endpoint och frontendens riktiga sökprovider/söktillstånd återstår. Dessa dokumenteras som beroenden och införs inte utan nästa avgränsade uppgift.
+
+## P5.1 – lokal resultatlista och kartpunkter med fasta provdata, 8 december 2026
+
+Gabriela godkänner lokal resultatlista, konkret platsval och Leaflet-markörer med de fyra tidigare observerade Fridhem i Vallentuna. Sökningen simuleras med fasta OSM-poster och märks tydligt som lokal provfunktion, inte produktionssökning. Den befintliga ordinarie kart-api-sökningen lämnas kvar. Platsval äger egen state/markörer/Platsinformation och får inte ändra kommun, P4, blå polygon eller historik. Inga nya färger, toolbarändringar eller GIS-kommandon införs. Under en pågående geometrisession blockeras platsval och markörerna släpper igenom pekarhändelser till kartan. Först ett uttryckligt platsval centrerar på dess punkt; upprepat val visar samma punkt igen efter panorering.
+
+Endast DEV laddar provmodulen och dess data; produktions-JavaScript innehåller inte Fridhem-utdraget eller Nominatim-transport. Hosting och verklig tjänsteadapter återstår före offentlig sökning. Testutfall: 357/357 runtime-tester och 26/26 lokala Edge-kontroller, TypeScript/bygge godkända. Tidiga Edge-harnessfel i för brett URL-filter, serialisering av Leaflet-returvärden och automatisk skroll/klickposition rättades; rättad skriptkörning gav inga oönskade API-försök eller JS-undantag. Ingen produktions-/fysisk mobilkontroll eller publicering gjordes.
+
+## P5.1 – förbered centraltjänsten utan offentlig anslutning, 8 december 2026
+
+Gabriela väljer att förbereda tjänsten som en oberoende komponent med simulerade tester medan hosting saknas. Den lokala tjänstekärnan har cache, globalt koordinationskontrakt, avbokning, timeout och Retry-After; endast testadapter för gemensam lagring finns. Ingen HTTP-server, riktig transport, publik anslutning eller hemlighet införs. Hosting måste senare tillhandahålla varaktig policy/cache, globalt exklusivt lås med säker återhämtning och begränsad kö. Två oberoende minnesräknare eller en vanlig serverless-instans per anrop godtas inte som ersättning. Produktionsgarantin är tills vidare uttryckligen obekräftad. Resultatlista/platsval/Leaflet följer som separat steg; P4, P5.2 och tidigare index.html-textändring bevaras.
+
+## P5.1 – fristående OSM-platsmodell, 7 december 2026
+
+Gabriela driver denna del självständigt och har valt att fortsätta med OSM som underlag för konkret platsval. Första genomförda delsteget är en neutral platsmodell, ett sökproviderkontrakt och en ren parser med automatiska tester. Befintlig platsökning, kommunval, P4, blå polygon, historik och UI är inte inkopplade eller ändrade. Källobjektens identitet och dokumenterade CRS ger inte en garanti för fysisk platsidentitet, fullständighet eller aktuell lägesnoggrannhet.
+
+Publik Nominatim-integration får inte använda separata klienträknare som globalt skydd. Planen är en central tjänst med delad cache, sammanslagning av identiska frågor och en gemensam kö med minst 1,1 sekund mellan utgående anropsstarter. Omstart, 429-spärr och eventuell framtida skalning måste omfattas av samma skydd. Ingen centraltjänst, hosting, registrering eller publicering har genomförts i detta delsteg. [Användningsregler](https://operations.osmfoundation.org/policies/nominatim/).
+
 ## P5.2 – tydligt åtskilda panelsektioner, 5 december 2026
 
 Gabriela konstaterar att rubriken VALT OMRÅDE – Eget område direkt ovanför kommunstatistiken fortfarande är missvisande trots separata valkanaler. UI-delningen som tidigare endast föreslagits genomförs nu. Två semantiska sektioner visar polygonens status respektive kommunens SCB-data. Polygonsektionen innehåller bara Eget område/Bekräftat. När båda finns visar kommunsektionen Referenskommun: namn (kod), en tydlig förklaring om att siffrorna gäller kommunen och samtliga befintliga mått/källor/referenstider. Utan polygon döljs dess sektion och kommunrubriken blir Vald kommun. Ingen statistik flyttas till polygonen och inga GIS-, P4-beräknings-, historik-, legend- eller zoomregler ändras.

@@ -40,11 +40,23 @@
               <select id="place-municipality"><option value="">Alla kommuner</option></select>
               <button type="submit">Sök plats</button>
             </form>
-            <p id="place-help" class="source-note">Träffarna grupperas per kommun. Välj en kommun för att visa dess gräns och kommunstatistik. Ingen exakt platspunkt visas i detta steg.</p>
+            <p id="place-help" class="source-note">Ordinarie sökning: träffarna grupperas per kommun. Välj en kommun för att visa dess gräns och kommunstatistik. Den sökningen visar inga platspunkter.</p>
             <p id="place-status" role="status"></p>
             <ul id="place-results" aria-label="Platsträffar per kommun"></ul>
             <p id="place-attribution" class="source-note"></p>
+            <div id="place-preview" hidden>
+              <p class="source-note"><strong>Lokal provfunktion – simulerad platsökning.</strong> Fyra tidigare observerade OSM-platser används som fasta provdata. Detta är inte produktionssökning och inga sök-API:er anropas.</p>
+              <button id="show-place-preview" type="button">Visa fyra Fridhem i Vallentuna (provdata)</button>
+              <p id="place-preview-status" role="status" aria-live="polite"></p>
+              <ul id="place-preview-results" class="place-preview-results" aria-label="Simulerade platsträffar: Fridhem i Vallentuna"></ul>
+              <p class="source-note">Provplatser: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors, ODbL</a>. Lägesnoggrannhet och fullständighet är inte oberoende verifierade.</p>
+            </div>
           </details>
+          <section id="place-information" class="selection-section" aria-labelledby="place-information-heading" hidden>
+            <h3 id="place-information-heading">Platsinformation</h3>
+            <p class="source-note">Simulerat platsval. Uppgifterna gäller kartpunkten, inte kommunstatistik eller ditt ritade område.</p>
+            <div id="place-information-content" role="status" aria-live="polite"></div>
+          </section>
           <section id="drawn-area-selection" class="selection-section" aria-labelledby="drawn-area-selection-heading" hidden>
             <h3 id="drawn-area-selection-heading">Eget område</h3>
             <p id="selection-status" role="status">Bekräftat</p>

@@ -61,6 +61,22 @@ const drawArea = mountDrawArea({
 });
 const areaToolbar = mountAreaToolbar(leafletMap, drawArea);
 leafletMap.once('unload', () => areaToolbar.destroy());
+// Endast lokalt Vite-utvecklingsläge. Ingen provadapter eller Nominatim ansluts i produktion.
+if (import.meta.env.DEV) {
+  void import('./ui/placePreview').then(({ mountPlacePreview }) => {
+    const preview = mountPlacePreview({
+      map: leafletMap,
+      root: document.querySelector<HTMLElement>('#place-preview')!,
+      information: document.querySelector<HTMLElement>('#place-information')!,
+      canSelect: () => {
+        const controls = drawArea.getControlsState();
+        return controls.mode === 'idle' && !controls.busy;
+      },
+    });
+    const unsubscribe = drawArea.subscribe(() => preview.updateInteraction());
+    leafletMap.once('unload', () => { unsubscribe(); preview.destroy(); });
+  });
+}
 const municipalitySearch = mountMunicipalitySearch({
   form,
   input: queryInput,

@@ -1,5 +1,15 @@
 # Datakällor och API-utvärdering
 
+## P5.1 – begränsad Nominatim-observation och testunderlag, 7 december 2026
+
+Tre manuellt initierade GET-sökningar gav HTTP 200: Fridhem/Vallentuna, Fridhem/Uppsala och Haga/Solna. Sökningarna gjordes sekventiellt med mer än en sekund mellan anropen, identifierande User-Agent, format=geojson, addressdetails=1, namedetails=1, extratags=1, countrycodes=se, limit=10, dedupe=0 och accept-language=sv. Ingen autocomplete eller masshämtning. Dedupe var avstängd endast för att undersöka möjliga dubbletter; normal sökning planeras med standarddeduplicering. Den första sandlådeförfrågan misslyckades med anslutningsfel; tre sökningar lyckades därefter utanför sandlådan.
+
+Fridhem/Vallentuna gav fyra place=isolated_dwelling: node/5206285494 (Stora Lundby), node/5105347295 (Johannesudd), node/5248546753 (Ösby), node/5248547801 (Stångberga). En separat OSM-nodhämtning bekräftade samma namn, typer och koordinater. Ändringsmetadata för fyra ändringspaket angav Bing som källa och datum 2017. Geografisk separation talar för skilda kartlagda lägen, men är ingen oberoende register-/fältverifiering och bevisar inte matchning till kart-api:s fyra Fridhem. Kontextnamnen är inte verifierade närmaste tätorter. Uppsala-sökningen nådde gränsen tio, inte ett totalantal. Haga gav både en administrativ stadsdel och en serviceväg; skilda OSM-ID:n räcker inte som bevis för två likvärdiga bebyggelseplatser.
+
+`tests/fixtures/nominatim-fridhem-vallentuna.observed.json` är ett litet bearbetat utdrag med endast testrelevanta fält från Vallentuna-svaret, inte ett komplett råsvar eller ett nytt liveanrop. Data © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright). Parsern använder Nominatims dokumenterade RFC 7946-GeoJSON (WGS84, longitud–latitud), inte gissning från lat/lon-fältnamn. Dokumenterat CRS är inte verifierad lägesnoggrannhet. Endast parser/modell/tester finns lokalt; ingen Nominatim-åtkomst är ansluten till appen.
+
+Underlag: [resultatformat och objekt-ID](https://nominatim.org/release-docs/latest/api/Output/), [sökning och deduplicering](https://nominatim.org/release-docs/latest/api/Search/), [användningsregler](https://operations.osmfoundation.org/policies/nominatim/), [GeoJSON CRS](https://www.rfc-editor.org/rfc/rfc7946.html#section-4). Publik åtkomst kräver gemensamt anropsskydd, cache, attribution och utbytbar tjänst enligt plan; offentliga Nominatim är ingen obegränsad produktionsgaranti.
+
 ## P5.2 – lokal gränsklient, cache och simulerad 429-kontroll, 4 december 2026
 
 Kommungränskällan är fortsatt `GET https://api.kart-api.se/v1/kommun/{kommunkod}` med samma parser, verifierat EPSG:4326/longitud–latitud och oförändrade osäkerheter om årgång/licens. Ny klient återanvänder enbart efterfrågade, framgångsrikt validerade gränser i minnet under sidans livstid. Ingen databas, förladdning, rådataexport eller beständig lagring införs. Attribution, källuppgifter och ursprunglig hämtningstid följer cacheläsningen. Cache är inte ett nytt källuttag och får därför inte en ny retrievedAt. Fel, abort och ogiltig geometri cachas inte.
