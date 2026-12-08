@@ -9,6 +9,7 @@ function referenceTime(time: ReferenceTime): string {
 
 export function renderMunicipalityOverview(
   container: HTMLElement, state: MunicipalityStatisticsState, boundarySource: SourceMetadata | null = null,
+  presentation: { hasDrawnArea: boolean } = { hasDrawnArea: false },
 ) {
   container.replaceChildren();
   container.setAttribute('aria-busy', String(state.status === 'loading'));
@@ -19,10 +20,17 @@ export function renderMunicipalityOverview(
     return element;
   };
   if (state.status === 'idle') {
-    paragraph('Välj en kommun i steg 1 för att läsa kommunstatistik.');
+    paragraph('Välj en kommun under Välj område för att läsa kommunstatistik.');
     return;
   }
-  if (state.status !== 'ready') paragraph(`${state.municipality.name} (${state.municipality.code})`);
+  const heading = document.createElement('h3');
+  heading.id = 'municipality-overview-heading';
+  heading.textContent = `${presentation.hasDrawnArea ? 'Referenskommun' : 'Vald kommun'}: ${state.municipality.name} (${state.municipality.code})`;
+  container.append(heading);
+  if (presentation.hasDrawnArea) {
+    paragraph(`Statistiken gäller endast ${state.municipality.name} kommun, inte ditt ritade område.`)
+      .className = 'municipality-statistics-scope';
+  }
   if (state.status === 'loading') {
     paragraph('Hämtar kommunstatistik…');
     return;
@@ -90,7 +98,7 @@ export function renderMunicipalityOverview(
     paragraph('Kommunnamn och koder: SCB. Gränser: kart-api.', details);
     paragraph('Kartgränsens årgång är okänd. Statistikens geografiska överensstämmelse med den visade gränsen är inte verifierad.', details);
     if (boundarySource) {
-      paragraph('Grön yta: vald kommun. Förenklad för visning; används inte för analys.', details);
+      paragraph('Grön gräns: vald kommun. Förenklad för visning; används inte för analys. Statistiken gäller hela kommunen, inte ett eget ritat område.', details);
       if (boundarySource.attribution.status === 'known') {
         for (const credit of boundarySource.attribution.value) paragraph(credit, details);
       }

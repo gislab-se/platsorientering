@@ -1,0 +1,46 @@
+{
+  "type": "FeatureCollection",
+  "licence": "Data © OpenStreetMap contributors, ODbL 1.0. https://osm.org/copyright",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "node", "osm_id": 5206285494,
+        "category": "place", "type": "isolated_dwelling", "name": "Fridhem",
+        "display_name": "Fridhem, Stora Lundby, Vallentuna kommun, Stockholms län, 186 92, Sverige",
+        "address": { "municipality": "Vallentuna kommun", "county": "Stockholms län" }
+      },
+      "geometry": { "type": "Point", "coordinates": [18.0296642, 59.5836205] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "node", "osm_id": 5105347295,
+        "category": "place", "type": "isolated_dwelling", "name": "Fridhem",
+        "display_name": "Fridhem, Johannesudd, Vallentuna kommun, Stockholms län, 186 92, Sverige",
+        "address": { "municipality": "Vallentuna kommun", "county": "Stockholms län" }
+      },
+      "geometry": { "type": "Point", "coordinates": [18.0121762, 59.5523582] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "node", "osm_id": 5248546753,
+        "category": "place", "type": "isolated_dwelling", "name": "Fridhem",
+        "display_name": "Fridhem, Ösby, Vallentuna kommun, Stockholms län, 186 70, Sverige",
+        "address": { "municipality": "Vallentuna kommun", "county": "Stockholms län" }
+      },
+      "geometry": { "type": "Point", "coordinates": [18.2680696, 59.5766291] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "node", "osm_id": 5248547801,
+        "category": "place", "type": "isolated_dwelling", "name": "Fridhem",
+        "display_name": "Fridhem, Stångberga, Vallentuna kommun, Stockholms län, 186 97, Sverige",
+        "address": { "municipality": "Vallentuna kommun", "county": "Stockholms län" }
+      },
+      "geometry": { "type": "Point", "coordinates": [18.3227706, 59.6094442] }
+    }
+  ]
+}

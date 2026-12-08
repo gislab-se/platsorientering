@@ -1,5 +1,57 @@
 # Datakällor och API-utvärdering
 
+## Administrativa områden – befintligt underlag och dataspärrar, 8 december 2026
+
+Ingen ny källa har hämtats för detta delsteg. Modellen återanvänder `src/data/municipalities.ts`, SCB:s tidigare verifierade kod-/namnförteckning (290 kommuner), och befintlig validering av kommunpolygoner. Testerna använder dessa kommunidentiteter med uttryckligen syntetiska Polygon/MultiPolygon-geometrier, källor, läns-/organisations-ID:n och eventuella kända årgångar. Inga nya verkliga kart-api-fixturer eller verkliga länsdata läggs till. Ett integrationstest läser ett befintligt kommunval som skapats med simulerat gränssvar och bekräftar att dess okända årgång och state bevaras.
+
+Kommunpolygonendpointens WGS84-underlag gäller som tidigare; den okända geometriårgången kvarstår. Den äldre SCB-gränskandidaten har dokumenterat EPSG:3006/CC0 men saknar bekräftad årgång och verifierad konvertering/leverans. Inget av detta blir automatiskt nytt komplett områdesunderlag. Bekräftat länsregister, länsidentifierare, länsgeometrier och deras årgångar finns inte färdiga i projektet. Län behandlas som geografisk administrativ enhet, regional organisation som separat referens utan antagen geografisk identitet eller medlemskoppling. Källidentifierare för län kräver egen källadress; kommunkodprefix används inte för att hitta på länsregister.
+
+Metadatastatusen `metadata-complete` betyder bara komplett deklarerat underlag, inte att parsern har verifierat en leverantör eller faktisk läges-/årgångsriktighet. Fysiska gränser, gemensam indelning och full topologi måste ha eget underlag innan verkligt kartval. Modellen skapar varken geometriunion eller befolknings-/areal-/täthetsberäkning.
+
+## P5.1 – begränsad Nominatim-observation och testunderlag, 7 december 2026
+
+Tre manuellt initierade GET-sökningar gav HTTP 200: Fridhem/Vallentuna, Fridhem/Uppsala och Haga/Solna. Sökningarna gjordes sekventiellt med mer än en sekund mellan anropen, identifierande User-Agent, format=geojson, addressdetails=1, namedetails=1, extratags=1, countrycodes=se, limit=10, dedupe=0 och accept-language=sv. Ingen autocomplete eller masshämtning. Dedupe var avstängd endast för att undersöka möjliga dubbletter; normal sökning planeras med standarddeduplicering. Den första sandlådeförfrågan misslyckades med anslutningsfel; tre sökningar lyckades därefter utanför sandlådan.
+
+Fridhem/Vallentuna gav fyra place=isolated_dwelling: node/5206285494 (Stora Lundby), node/5105347295 (Johannesudd), node/5248546753 (Ösby), node/5248547801 (Stångberga). En separat OSM-nodhämtning bekräftade samma namn, typer och koordinater. Ändringsmetadata för fyra ändringspaket angav Bing som källa och datum 2017. Geografisk separation talar för skilda kartlagda lägen, men är ingen oberoende register-/fältverifiering och bevisar inte matchning till kart-api:s fyra Fridhem. Kontextnamnen är inte verifierade närmaste tätorter. Uppsala-sökningen nådde gränsen tio, inte ett totalantal. Haga gav både en administrativ stadsdel och en serviceväg; skilda OSM-ID:n räcker inte som bevis för två likvärdiga bebyggelseplatser.
+
+`tests/fixtures/nominatim-fridhem-vallentuna.observed.json` är ett litet bearbetat utdrag med endast testrelevanta fält från Vallentuna-svaret, inte ett komplett råsvar eller ett nytt liveanrop. Data © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright). Parsern använder Nominatims dokumenterade RFC 7946-GeoJSON (WGS84, longitud–latitud), inte gissning från lat/lon-fältnamn. Dokumenterat CRS är inte verifierad lägesnoggrannhet. Endast parser/modell/tester finns lokalt; ingen Nominatim-åtkomst är ansluten till appen.
+
+Underlag: [resultatformat och objekt-ID](https://nominatim.org/release-docs/latest/api/Output/), [sökning och deduplicering](https://nominatim.org/release-docs/latest/api/Search/), [användningsregler](https://operations.osmfoundation.org/policies/nominatim/), [GeoJSON CRS](https://www.rfc-editor.org/rfc/rfc7946.html#section-4). Publik åtkomst kräver gemensamt anropsskydd, cache, attribution och utbytbar tjänst enligt plan; offentliga Nominatim är ingen obegränsad produktionsgaranti.
+
+## P5.2 – lokal gränsklient, cache och simulerad 429-kontroll, 4 december 2026
+
+Kommungränskällan är fortsatt `GET https://api.kart-api.se/v1/kommun/{kommunkod}` med samma parser, verifierat EPSG:4326/longitud–latitud och oförändrade osäkerheter om årgång/licens. Ny klient återanvänder enbart efterfrågade, framgångsrikt validerade gränser i minnet under sidans livstid. Ingen databas, förladdning, rådataexport eller beständig lagring införs. Attribution, källuppgifter och ursprunglig hämtningstid följer cacheläsningen. Cache är inte ett nytt källuttag och får därför inte en ny retrievedAt. Fel, abort och ogiltig geometri cachas inte.
+
+HTTP 429 och Retry-After provades med simulerade Response-objekt och kontrollerad klocka: heltalssekunder, HTTP-datum (inklusive äldre datumformat), förfluten tid, noll, saknat/felaktigt värde, väntan/utgång utan automatisk retry och cacheåtkomst under spärr. Underlaget för headerformatet är [RFC 9110 §10.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3), läst 4 december 2026. Ingen ny kart-api- eller SCB-hämtning gjordes. Spärren omfattar bara nya gränshämtningar via klienten; den överförs inte till andra endpoints/tjänster. CORS kan göra Retry-After otillgängligt för klientkod; tillgången hos det verkliga API:t är inte verifierad.
+
+I lokal Edge gav 18 klientkontroller godkänt med alla API-begäranden fångade via CDP Fetch och besvarade lokalt. Kommungeometrierna var uttryckligen syntetiska och representerar inte kommunernas verkliga gränser. SCB svarades med befintlig CC0-fixtur begränsad till efterfrågad kommun, utan liveanrop. Ytterligare 37 API-fria GIS-/toolbar-kontroller passerade. Detta belägger cache-/urvals-/felbeteende, inte verklig API-kvot, CORS, geografisk noggrannhet eller att tidigare HTTP 429 har upphört. Fysisk mobil är inte provad.
+
+## P5.2 – användarritad geometri och ritprov, 30 november 2026
+
+Det första riktiga ritflödet använder befintlig Leaflet 1.9.4 och Geoman Free 2.20.8. Geometrin hämtas från ritlagrets `toGeoJSON(false)`, alltså Leaflets GeoJSON-kontrakt med WGS84 och longitud före latitud. Ingen koordinat hämtas från geocode, och inget okänt CRS ometiketteras. Området har användarritad geometri, `geometrySource = null` och uttryckligen okänd officiell årgång enligt befintligt kontrakt. En särskild kontroll av enkel Polygon utan hål görs före bekräftelse. Inga nya källor, beroenden, statistiska beräkningar eller licensantaganden införs.
+
+Efter implementationen passerade 162 runtime-tester, typkontrakt, TypeScript och produktionsbygge. Den fristående Edge-skriptets 31 kontroller passerade på localhost med riktiga Geoman-/musklick, Esc och externa API-anrop. Uppsala/Malmö, kommunbyte, P4-visning och kommunskydd återprovades. Nätverksinspektionen bekräftade att själva ritflödet inte startar kommun- eller SCB-anrop. P4 behölls vid två hörn, kollineära hörn, slutet utkast, Avbryt och Esc; giltig Klar rensade P4. Det är inte en ny oberoende SCB-tabelljämförelse. Emulerad bredd 390 px ryms, men fysisk mobil och fullständig tangentbordsritning är inte provade. Inga råa API-geometrier sparades.
+
+Geoman kan i det provade degenererade fallet returnera true från `finishDraw()` utan `pm:create`. Bekräftelsen kräver därför faktisk skapad geometri och egen validering. Dokumentationsunderlag: [Geomans publika ritkontrakt](https://geoman.io/docs/leaflet/modes/draw-mode); installerad versions implementation och typdefinitioner granskades också. Det tidigare HTTP 500-felet beskrivs nedan och har inte åtgärdats genom ändrade API-anrop.
+
+## P5.2 – kommungränser och HTTP 500-uppföljning, 29 november 2026
+
+Det första fristående lokala Edge-provet av Geoman-integrationen stannade efter fyra godkända initieringskontroller: `GET https://api.kart-api.se/v1/kommun/0380` gav HTTP 500. Appen visade ”Kommungränsen kunde inte hämtas (HTTP 500).” Testets väntan på bekräftad kommun och tre P4-mått nådde därefter tidsgränsen. Inga JavaScript-undantag registrerades; återstående åtta kontroller utfördes inte. Det tidigare svarets interna serverorsak och om andra kommuner påverkades samtidigt är inte kända.
+
+Direkta skrivskyddade GET-prov den 29 november gav följande resultat, utan Geoman eller testskript i anropskedjan:
+
+| Exakt URL | HTTP | Observerat svar |
+| --- | --- | --- |
+| `https://api.kart-api.se/v1/kommun/0380` | 200 | Feature, Uppsala, kod `0380`, MultiPolygon |
+| `https://api.kart-api.se/v1/kommun/1280` | 200 | Feature, kod `1280` (Malmö), MultiPolygon |
+| `https://api.kart-api.se/v1/kommun/0115` | 200 | Feature, Vallentuna, kod `0115`, MultiPolygon |
+
+Det första försöket i sandlådan gav anslutningsfel utan HTTP-status och räknas inte som belägg för ett nytt serverfel. De tre HTTP 200-resultaten kommer från omkörningen utanför sandlådan. Svaren lästes i minnet och inga rågeometrier sparades.
+
+Därefter kördes samma oförändrade `node .local/p52-geoman-edge-check.mjs` i isolerad Edge mot `http://127.0.0.1:5180` med riktiga API-anrop: 13 godkända, 0 misslyckade kontroller. Uppsala visade 249 726 invånare, 2 193,84 km² och 113,8 invånare/km²; Malmö visade 367 924 invånare, 157,45 km² och 2 336,8 invånare/km² från befintlig TAB628-koppling för 2025. Det är observerad panelvisning, inte en ny oberoende jämförelse mot originaltabellen. Enter-val, enbart ändrad söktext, kartklick tillbaka till Uppsala samt undantagna kommunpolygoner passerade. Emulerad bredd 390 px gav ingen horisontell överströmning och inga JavaScript-undantag registrerades. Fysisk mobil, ritning, redigering, borttagning och den publicerade webbplatsen ingick inte.
+
+HTTP 500 kunde inte återskapas i denna uppföljning. Ett tillfälligt API-/serverproblem är en möjlig förklaring, inte en bekräftad rotorsak. Inga leverantörsloggar eller besked finns. Ingen adapter, testskript, timeout eller datakälla ändrades för att få kontrollen att passera; årgångs- och CRS-begränsningar för tidigare datakällor är oförändrade.
+
 ## P5.1 – förnyad geocode-kontroll, 7 november 2026
 
 [OpenAPI](https://api.kart-api.se/openapi.json) hämtades med HTTP 200. Kontraktets `/geocode` under `/v1` har obligatorisk `q`, valfri `kommunkod` och `limit` 1–20 (standard 5). `GeoTraff` kräver `lat`, `lon`, `namn`, `tier`, `kalla`; `kommunkod`, `lanskod`, `typ` och `bbox` kan saknas eller vara null. GeoTraff-fälten gav inget uttryckligt CRS/datum; tidigare osäkerhet kvarstår. [Kom igång](https://kart-api.se/docs/) förklarar att `spridning` räknas före limit och att listan inte är fullständig. Ingen pagineringsparameter identifierades i geocode-kontraktet.

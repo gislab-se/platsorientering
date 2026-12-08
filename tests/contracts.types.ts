@@ -8,6 +8,17 @@ import {
   parseAreaOfInterest, parseSourceMetadata, parseMunicipalityStatistics,
   parsePopulationGridCell, parseAnalysisResult, parseMunicipalityLookupResponse, parseGeocodeResponse,
 } from '../src/domain/validation';
+import type { Place, Wgs84PlacePoint } from '../src/domain/place';
+
+declare const rawPoint: { type: 'Point'; coordinates: [number, number] };
+// @ts-expect-error Okänd punkt får inte märkas som verifierad WGS84-punkt.
+const placePoint: Wgs84PlacePoint = rawPoint;
+declare const selectedPlace: Place;
+// @ts-expect-error Platsreferens är inte ett kommun- eller polygonområde.
+const placeArea: AreaOfInterest = selectedPlace;
+// @ts-expect-error Källans koordinater får inte muteras via platsmodellen.
+selectedPlace.position.coordinates[0] = 0;
+void [placePoint, placeArea];
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends

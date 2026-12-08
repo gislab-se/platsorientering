@@ -1,5 +1,9 @@
 # Stegvis publicering
 
+## P5.1 – centraltjänsten är inte driftsatt, 8 december 2026
+
+Den nya oberoende komponenten i `server/` är endast provad med simulerad transport/lagring. Den är inte ansluten till frontend och ingår inte i Vites publika paket. GitHub Pages kan inte ensamt köra den. Före offentlig anslutning behövs vald hosting, en verklig varaktig lagringsadapter med global exklusiv kö/låsning och säker omstartshantering, servertransport och en begränsad HTTP-endpoint. Alla instanser måste dela samma anropsskydd; processlokala räknare eller oberoende serverless-minnen räcker inte. Val och driftsverifiering genomförs senare av Gabriela för hennes projekt. Ingen ny driftsplattform, profil, hemlighet eller publicering har skapats. Se [serverns förutsättningar](../server/README.md). De äldre publiceringsavsnitten nedan beskriver befintligt workflow, inte godkännande av någon ny serverpublicering.
+
 ## Verifierad publicering av P4 och PR #17, 7 november 2026
 
 P4 är sammanslaget till privata `main` genom [PR #16](https://github.com/gislab-se/platsorientering/pull/16), commit `50fe0e321006bc8f45a073dd80f46926fdea62b8`, den 6 november kl. 23:31 svensk tid. [Projektkontrollerna](https://github.com/gislab-se/platsorientering/actions/runs/42305308648) och [den automatiska publiceringen](https://github.com/gislab-se/platsorientering/actions/runs/42305308582) lyckades. Det äldre 403-felet är därmed inte ett aktuellt publiceringshinder för denna leverans.

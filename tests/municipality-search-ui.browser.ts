@@ -23,17 +23,22 @@ try {
   const appResponse = await fetch('/index.html');
   assert(appResponse.ok, 'Kunde inte läsa appens HTML');
   const appDocument = new DOMParser().parseFromString(await appResponse.text(), 'text/html');
-  test('Statistiken finns en gång direkt under vald kommun utan synlig översiktsrubrik', () => {
+  test('Eget område och kommunstatistik har separata namngivna sektioner utan tomt polygonkort', () => {
     const areaSection = appDocument.querySelector('[aria-labelledby="area-heading"]');
     const analysisSection = appDocument.querySelector('[aria-labelledby="analysis-heading"]');
     assert(analysisSection?.querySelector('h2')?.textContent === 'Resultat och analys', 'Rubriken Resultat och analys saknas');
     assert(Boolean(analysisSection?.querySelector('#analysis-status')), 'P3:s statusfält saknas');
-    const overview = areaSection?.querySelector('[role="region"][aria-label="Kommunstatistik för vald kommun"]');
-    assert(overview?.previousElementSibling?.id === 'selection-status', 'Statistiken ligger inte direkt under vald kommun');
+    const drawn = areaSection?.querySelector<HTMLElement>('#drawn-area-selection');
+    const overview = areaSection?.querySelector('#municipality-overview');
+    assert(Boolean(drawn?.hidden), 'Tom sektion för eget område måste vara dold');
+    assert(drawn?.querySelector('h3')?.textContent === 'Eget område', 'Polygonens egen rubrik saknas');
+    assert(!drawn?.querySelector('#municipality-overview-content, .metric-number'), 'Kommunstatistik ligger i polygonsektionen');
+    assert(drawn?.getAttribute('aria-labelledby') === 'drawn-area-selection-heading', 'Polygonsektionen saknar tillgänglig rubrik');
+    assert(overview?.getAttribute('aria-labelledby') === 'municipality-overview-heading', 'Kommunsektionen saknar tillgänglig rubrik');
     assert(Boolean(overview?.querySelector('#municipality-overview-content')), 'Statistikbehållaren saknas');
     assert(appDocument.querySelectorAll('#municipality-overview-content').length === 1, 'Statistikbehållaren är duplicerad');
     assert(!analysisSection?.querySelector('#municipality-overview-content'), 'Statistik finns kvar under analys');
-    assert(!appDocument.querySelector('#municipality-overview-heading'), 'Synlig översiktsrubrik finns kvar');
+    assert(Boolean(overview?.querySelector('#municipality-overview-heading')), 'Kommunsektionens rubrik saknas');
     assert(overview?.querySelector('p')?.textContent === 'Kommunstatistiken har ännu inte lästs in.', 'Tydligt oladdat tillstånd saknas');
     assert(!/\d/.test(overview?.textContent ?? ''), 'Översikten innehåller statistikvärden');
   });
@@ -50,14 +55,35 @@ try {
   test('Kommunöversikt visar källvärden med enheter, referensdagar och begränsningar', () => {
     renderMunicipalityOverview(overviewContent, { status: 'ready', municipality, statistics });
     const text = overviewContent.textContent!.replace(/\s/g, ' ');
-    assert(overviewContent.firstElementChild?.tagName === 'DL', 'Resultatet börjar inte direkt med måtten');
+    assert(overviewContent.firstElementChild?.textContent === 'Vald kommun: Uppsala (0380)', 'Den valda kommunen märks inte tydligt');
     assert(overviewContent.querySelectorAll('.municipality-metrics > .municipality-metric').length === 3, 'De tre måtten är inte grupperade för layouten');
-    assert(!text.includes('Uppsala (0380)'), 'Kommunnamnet upprepas i statistikvisningen');
+    assert(!overviewContent.querySelector('.municipality-statistics-scope'), 'Referensförklaring ska inte visas utan polygon');
     for (const expected of ['249 726 invånare', '2 193,84 km²', '113,8 invånare/km²',
       '2025-12-31', '2026-01-01', 'SCB TAB628', 'Kartgränsens årgång är okänd', 'CKM']) {
       assert(text.includes(expected), `Saknar ${expected}`);
     }
     assert(overviewContent.querySelector('a')?.href === fixture.source.url, 'Källänken är fel');
+  });
+  test('Referenskommun märks separat med samma SCB-värden och tydlig avgränsning mot polygonen', () => {
+    const previousValues = [...overviewContent.querySelectorAll('.metric-number')].map(node => node.textContent);
+    const previousData = JSON.stringify(statistics);
+    renderMunicipalityOverview(overviewContent, { status: 'ready', municipality, statistics }, null, { hasDrawnArea: true });
+    assert(overviewContent.querySelector('h3')?.textContent === 'Referenskommun: Uppsala (0380)', 'Referenskommunens rubrik är fel');
+    assert(overviewContent.querySelector('.municipality-statistics-scope')?.textContent ===
+      'Statistiken gäller endast Uppsala kommun, inte ditt ritade område.', 'Statistikens avgränsning saknas');
+    assert(JSON.stringify([...overviewContent.querySelectorAll('.metric-number')].map(node => node.textContent)) === JSON.stringify(previousValues), 'Presentationsläge ändrar SCB-värden');
+    assert(JSON.stringify(statistics) === previousData, 'Presentationsläge muterar data');
+    renderMunicipalityOverview(overviewContent, { status: 'ready', municipality, statistics });
+    assert(overviewContent.querySelector('h3')?.textContent === 'Vald kommun: Uppsala (0380)', 'Rubriken återgår inte när polygonen tas bort');
+    assert(!overviewContent.querySelector('.municipality-statistics-scope'), 'Gammal referensförklaring ligger kvar');
+  });
+  test('Referensrollen följer även statistikens laddnings- och feltillstånd', () => {
+    for (const state of [{ status: 'loading', municipality }, { status: 'error', municipality, message: 'SCB-fel' }] as const) {
+      renderMunicipalityOverview(overviewContent, state, null, { hasDrawnArea: true });
+      assert(overviewContent.querySelector('h3')?.textContent === 'Referenskommun: Uppsala (0380)', 'Kommunrollen försvinner vid väntan/fel');
+      assert(Boolean(overviewContent.querySelector('.municipality-statistics-scope')), 'Avgränsningen försvinner vid väntan/fel');
+      assert(!overviewContent.querySelector('.metric-number'), 'Gamla värden ligger kvar vid väntan/fel');
+    }
   });
   test('Två korta källor, en stängd detaljsektion och alla originalnoter bevaras', () => {
     const credit = '©Lantmäteriet · Administrativ indelning · CC BY 4.0';

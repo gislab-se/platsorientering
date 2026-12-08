@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchMunicipalityBoundary, parseMunicipalityBoundary } from '../src/providers/municipalityBoundary.ts';
+import { BoundaryRateLimitError, fetchMunicipalityBoundary, parseMunicipalityBoundary } from '../src/providers/municipalityBoundary.ts';
 
 // Syntetiskt kontraktsprov, inga återpublicerade kart-api-data.
 const feature = () => ({
@@ -52,3 +52,23 @@ test('avbruten gränshämtning behåller avbrottsfelet vid både anrop och läsn
     t.mock.restoreAll();
   }
 });
+
+for (const header of ['12', new Date(Date.UTC(2026, 11, 4, 12, 1)).toUTCString(), null, 'ogiltigt']) {
+  test(`429 läser Retry-After ${String(header)} och gör exakt ett försök`, async t => {
+    const now = Date.UTC(2026, 11, 4, 12);
+    t.mock.method(Date, 'now', () => now);
+    let calls = 0;
+    t.mock.method(globalThis, 'fetch', async () => {
+      calls++;
+      return new Response('', { status: 429, headers: header === null ? {} : { 'Retry-After': header } });
+    });
+    await assert.rejects(fetchMunicipalityBoundary('0380', new AbortController().signal), error => {
+      assert.ok(error instanceof BoundaryRateLimitError);
+      assert.match(error.message, /kommungräns-API:t/i);
+      assert.match(error.message, /Inget nytt anrop görs automatiskt/);
+      assert.equal(error.retryAt, header === '12' ? now + 12000 : header?.includes('GMT') ? now + 60000 : null);
+      return true;
+    });
+    assert.equal(calls, 1);
+  });
+}

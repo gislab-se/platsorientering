@@ -26,6 +26,11 @@
           <p id="municipality-search-help" class="sr-only">Tryck Sök kommun eller Enter för att söka. En enda träff väljs automatiskt. Vid flera träffar väljer du med Tab och Enter eller mellanslag. Att bara skriva ändrar inte ditt val; vald kommun visas nedan.</p>
           <p id="municipality-search-status" role="status"></p>
           <ul id="municipality-results" aria-label="Sökresultat för kommuner"></ul>
+          <div class="draw-area" role="group" aria-labelledby="draw-area-heading">
+            <h3 id="draw-area-heading"><span aria-hidden="true">◇</span> Rita eget område</h3>
+            <p id="draw-help">Använd verktygen till vänster på kartan. Bekräfta med Klar. Avbryt eller Esc behåller föregående område.</p>
+            <p id="draw-status" role="status" aria-live="polite" tabindex="-1"></p>
+          </div>
           <details class="place-search">
             <summary>Sök ort eller plats</summary>
             <form id="place-form">
@@ -35,18 +40,35 @@
               <select id="place-municipality"><option value="">Alla kommuner</option></select>
               <button type="submit">Sök plats</button>
             </form>
-            <p id="place-help" class="source-note">Träffarna grupperas per kommun. Välj en kommun för att visa dess gräns och kommunstatistik. Ingen exakt platspunkt visas i detta steg.</p>
+            <p id="place-help" class="source-note">Ordinarie sökning: träffarna grupperas per kommun. Välj en kommun för att visa dess gräns och kommunstatistik. Den sökningen visar inga platspunkter.</p>
             <p id="place-status" role="status"></p>
             <ul id="place-results" aria-label="Platsträffar per kommun"></ul>
             <p id="place-attribution" class="source-note"></p>
+            <div id="place-preview" hidden>
+              <p class="source-note"><strong>Lokal provfunktion – simulerad platsökning.</strong> Fyra tidigare observerade OSM-platser används som fasta provdata. Detta är inte produktionssökning och inga sök-API:er anropas.</p>
+              <button id="show-place-preview" type="button">Visa fyra Fridhem i Vallentuna (provdata)</button>
+              <p id="place-preview-status" role="status" aria-live="polite"></p>
+              <ul id="place-preview-results" class="place-preview-results" aria-label="Simulerade platsträffar: Fridhem i Vallentuna"></ul>
+              <p class="source-note">Provplatser: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors, ODbL</a>. Lägesnoggrannhet och fullständighet är inte oberoende verifierade.</p>
+            </div>
           </details>
-          <p id="selection-status" role="status">Ingen kommun vald.</p>
-          <div role="region" aria-label="Kommunstatistik för vald kommun">
+          <section id="place-information" class="selection-section" aria-labelledby="place-information-heading" hidden>
+            <h3 id="place-information-heading">Platsinformation</h3>
+            <p class="source-note">Simulerat platsval. Uppgifterna gäller kartpunkten, inte kommunstatistik eller ditt ritade område.</p>
+            <div id="place-information-content" role="status" aria-live="polite"></div>
+          </section>
+          <section id="drawn-area-selection" class="selection-section" aria-labelledby="drawn-area-selection-heading" hidden>
+            <h3 id="drawn-area-selection-heading">Eget område</h3>
+            <p id="selection-status" role="status">Bekräftat</p>
+          </section>
+          <section id="municipality-overview" class="selection-section" aria-labelledby="municipality-overview-heading" hidden>
             <div id="municipality-overview-content" role="status" aria-live="polite">
+              <h3 id="municipality-overview-heading">Vald kommun</h3>
               <p>Kommunstatistiken har ännu inte lästs in.</p>
             </div>
-          </div>
-          <p class="source-note">Flera kommuner, regioner och egna ritade områden kommer i senare steg.</p>
+          </section>
+          <p id="municipality-selection-status" role="status">Ingen kommun vald.</p>
+          <p class="source-note">Flera kommuner och regioner kommer i senare steg.</p>
         </section>
         <section aria-labelledby="data-heading">
           <h2 id="data-heading">Välj data</h2>
