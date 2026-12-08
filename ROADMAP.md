@@ -168,6 +168,14 @@ Lokalt 9 november 2026: `selectDrawnArea(geometry, geometryCrs)` skapar/ersätte
 
 Kontroll: 140/140 runtime-tester och typkontrakt godkända, varav 22 nya tester för detta delsteg. TypeScript och produktionsbygge med `/platsorientering/` passerade. Testkörning och bygge behövde köras utanför sandlådan efter `spawn EPERM`. Testerna använder syntetiska geometrier och simulerade svar utan nätverk eller Leaflet. Detta är inte ett browserprov eller en färdig ritfunktion. Nästa delsteg ska välja/ansluta ritverktyg, anpassa kartpanelens presentation och införa fullständig topologisk kontroll, följt av mobil-/tangentbordsprov. P6:s befolkningsberäkningar ingår inte. Ingen commit, push eller PR har gjorts för P5.2.
 
+### Administrativa och sammansatta områden – fristående modell, 8 december 2026
+
+Första godkända delsteget är lokalt implementerat: modell och validering för geografiska län och sammansatta urval av minst två befintliga kommuner, separat från regionala organisationer. Kommunidentiteter kontrolleras mot befintlig SCB-kodlista; medlemsgeometrier och metadata bevaras separat utan dissolve eller sammansatt statistik. Okänd årgång uppgraderas aldrig. Detta ändrar inte P1–P4, P5.1 eller P5.2 och inför ingen ny kartfunktion.
+
+Kontroll: 28/28 nya modelltester, totalt 385/385 runtime-tester, typkontrakt, TypeScript och produktionsbygge passerade. Testgeometrier och läns-/organisationsreferenser är syntetiska; kommunernas koder/namn återanvänds från befintligt underlag. Ingen källhämtning eller ny browserkontroll gjordes.
+
+Verkligt val av dessa områden återstår: verifierat länsregister/källidentifierare/länsgeometri med årgång och gemensamt bekräftat kommungränsunderlag saknas. Modellens metadatabedömning är endast en struktur-/fullständighetskontroll och ingen oberoende källverifiering. P4:s dokumenterade undantag för okänd kommungränsårgång uppfyller inte automatiskt P5-kriteriet nedan. Hela P5 kan fortfarande inte avslutas; riktig platsökning, nya områdestypers kartval och återstående mobil-/tangentbordskontroller är inte slutligt verifierade. Inga nya källhämtningar eller publiceringar har gjorts.
+
 ### Hela P5:s omfattning och klartkriterier
 
 Ansvarig: Gabriela. Beroenden: P3; kan genomföras efter P4.

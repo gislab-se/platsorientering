@@ -1,5 +1,13 @@
 # Datakällor och API-utvärdering
 
+## Administrativa områden – befintligt underlag och dataspärrar, 8 december 2026
+
+Ingen ny källa har hämtats för detta delsteg. Modellen återanvänder `src/data/municipalities.ts`, SCB:s tidigare verifierade kod-/namnförteckning (290 kommuner), och befintlig validering av kommunpolygoner. Testerna använder dessa kommunidentiteter med uttryckligen syntetiska Polygon/MultiPolygon-geometrier, källor, läns-/organisations-ID:n och eventuella kända årgångar. Inga nya verkliga kart-api-fixturer eller verkliga länsdata läggs till. Ett integrationstest läser ett befintligt kommunval som skapats med simulerat gränssvar och bekräftar att dess okända årgång och state bevaras.
+
+Kommunpolygonendpointens WGS84-underlag gäller som tidigare; den okända geometriårgången kvarstår. Den äldre SCB-gränskandidaten har dokumenterat EPSG:3006/CC0 men saknar bekräftad årgång och verifierad konvertering/leverans. Inget av detta blir automatiskt nytt komplett områdesunderlag. Bekräftat länsregister, länsidentifierare, länsgeometrier och deras årgångar finns inte färdiga i projektet. Län behandlas som geografisk administrativ enhet, regional organisation som separat referens utan antagen geografisk identitet eller medlemskoppling. Källidentifierare för län kräver egen källadress; kommunkodprefix används inte för att hitta på länsregister.
+
+Metadatastatusen `metadata-complete` betyder bara komplett deklarerat underlag, inte att parsern har verifierat en leverantör eller faktisk läges-/årgångsriktighet. Fysiska gränser, gemensam indelning och full topologi måste ha eget underlag innan verkligt kartval. Modellen skapar varken geometriunion eller befolknings-/areal-/täthetsberäkning.
+
 ## P5.1 – begränsad Nominatim-observation och testunderlag, 7 december 2026
 
 Tre manuellt initierade GET-sökningar gav HTTP 200: Fridhem/Vallentuna, Fridhem/Uppsala och Haga/Solna. Sökningarna gjordes sekventiellt med mer än en sekund mellan anropen, identifierande User-Agent, format=geojson, addressdetails=1, namedetails=1, extratags=1, countrycodes=se, limit=10, dedupe=0 och accept-language=sv. Ingen autocomplete eller masshämtning. Dedupe var avstängd endast för att undersöka möjliga dubbletter; normal sökning planeras med standarddeduplicering. Den första sandlådeförfrågan misslyckades med anslutningsfel; tre sökningar lyckades därefter utanför sandlådan.

@@ -1,5 +1,11 @@
 # Beslut och öppna frågor
 
+## Administrativa områden – modell först, verkliga kartval spärrade, 8 december 2026
+
+Gabriela godkänner endast det föreslagna minimisteget med fristående modell, validering och simulerade tester. Geografiskt län och regional organisation får olika typer; organisationsidentitet används inte som bevis för länsgeometri. Ett sammansatt kommunurval behåller unika verifierade kommunidentiteter och varje ursprunglig geometri/källa/årgång. Okänd geometriårgång förblir okänd, och olika deklarerade årgångar/källprodukter ger en uttrycklig kompatibilitetsspärr. Ingen dissolve, gemensam geometri eller sammansatt P4-statistik införs.
+
+Detta första steg har ingen UI-/kartkoppling och ändrar inte P1–P4, P5.1/P5.2, toolbar, blå polygon eller historik. Verkliga län kräver fortsatt verifierade källidentifierare/gränser/årgångar; sammansatta områden kräver gemensamt bekräftat gränsunderlag. Kompletta deklarerade metadata i syntetiska tester får inte beskrivas som verifierade verkliga områden. Hela P5 förblir ofärdigt enligt ROADMAP. Inga nya uppgifter, källhämtningar, bibliotek, hosting eller Git-publiceringsåtgärder påbörjas i detta steg.
+
 ## P5.1 – kompakt lista utan ny infrastruktur, 8 december 2026
 
 Efter egen godkänd Edge-kontroll ber Gabriela om en kompaktare resultatlista och en bedömning av vad som saknas för verklig sökning. Bara listpresentationen ändras: kort namn-/kontextetikett, kommun/län, mindre typ-/OSM-rad och bevarad full tillgänglig kontext. Platsdata, markörer, val, P4 och P5.2 lämnas orörda. TypeScript och 28/28 lokala Edge-kontroller passerade. Ingen ny bibliotek-/API-undersökning, livehämtning eller infrastruktur införs. Kärnan är inte en färdig driftsatt tjänst: hosting, verklig lagrings-/låskoppling, HTTP-transport/endpoint och frontendens riktiga sökprovider/söktillstånd återstår. Dessa dokumenteras som beroenden och införs inte utan nästa avgränsade uppgift.
