@@ -6,6 +6,20 @@ Projektet har två lika viktiga mål: Gabriela ska lära sig bygga kartor och pr
 
 ## Status
 
+**Aktuell P5-sammanfattning inför granskning, 9 december 2026:**
+
+- **P5.2 är färdigt inom överenskommen omfattning:** ritning, hörnredigering, flytt, borttagning, Ångra/Gör om, popup och legend, med oberoende kommun/P4 och blå polygon.
+- **P5.1 har en lokal DEV-prototyp** med fyra fasta Fridhem-poster. Produktionssökning saknas; hosting och verkliga server-/klientadaptrar återstår.
+- **Län och sammansatta kommunområden är endast modeller**, utan verkligt kartval. Verifierade källor, identifierare och geometriårgångar krävs fortfarande.
+- **Fysisk mobilprovning och fullständig tangentbordskontroll av geometrin återstår.** Hela P5 är därför inte avslutat.
+- **GitHub CI kör installation och produktionsbygge**, inklusive TypeScript, men inte hela runtime-testsviten. Senaste lokala runtime-resultat är 385/385; inga tester körs om för denna dokumentationsrättning.
+
+P5-arbetet är committat på `feat/5-2-ritat-omrade-state`: P5.2 i `e9c4ab3`, `3f2b204` och `97374f7`, P5.1 i `9bd6ca5` och administrativa modeller i `239976c`. Granskningen gäller feature-grenen; dessa P5-tillägg är ännu inte mergade till `main` eller publicerade som ny appversion. Den äldre textkorrigeringen i `index.html` ligger fortsatt lokalt utanför commits.
+
+### Historik – daterade delstatusar
+
+Avsnitten nedan beskriver läget vid respektive datum. Äldre uppgifter om exempelvis ”inte committat” eller då återstående funktioner är historik, inte aktuell Git-/funktionsstatus. Sammanfattningen ovan gäller vid granskningen.
+
 **P5, administrativ områdesmodell 8 december 2026:** `src/domain/administrativeAreas.ts` har fristående modell/validering för geografiska län och områden sammansatta av minst två kommuner. Regional organisation har ett separat referenskontrakt och godtas inte som län. Kommunmedlemmar kontrolleras mot projektets befintliga SCB-kodlista; originalgeometrier, källor och okända årgångar bevaras. Internt medlemskaps-ID bygger på unika kommunkoder, inte ett påhittat officiellt läns-ID. Ingen geometri slås samman, statistik summeras inte och inga nya områdesval införs i kartan.
 
 Metadatabedömningen spärrar ofullständigt underlag och blandade geometriårgångar/källprodukter. `metadata-complete` betyder endast att deklarerade metadata är kompletta; det är inte en ny oberoende kontroll av ett riktigt län eller en geometri. Länens verifierade register/identifierare/gränser/årgångar och kommungränsernas gemensamma bekräftade årgång saknas fortfarande. Befintlig P4-begränsning överförs inte automatiskt till P5:s nya områdestyper. P1–P4, P5.1/P5.2, UI/toolbar/GIS och den äldre index.html-korrigeringen lämnas orörda. Hela P5 är inte avslutat.

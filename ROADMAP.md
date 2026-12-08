@@ -1,5 +1,13 @@
 # Arbetsplan
 
+**Aktuell P5-status inför granskning, 9 december 2026:** P5.2 är färdigt inom den överenskomna omfattningen. P5.1 har en lokal DEV-prototyp men ingen produktionssökning. Län och sammansatta kommunområden är endast modeller utan verkligt kartval; verifierade källor, identifierare och geometriårgångar saknas fortfarande. Fysisk mobilprovning och fullständig tangentbordskontroll av geometrin återstår. **Hela P5 är inte avslutat.**
+
+P5.2 är committat i `e9c4ab3`, `3f2b204` och `97374f7`, P5.1 i `9bd6ca5` och administrativa modeller i `239976c`, på `feat/5-2-ritat-omrade-state`. Granskningen gäller feature-grenen; dessa tillägg är ännu inte mergade till `main` eller publicerade som ny appversion. GitHub CI kontrollerar installation/produktionsbygge inklusive TypeScript, inte hela runtime-testsviten. Se [README:s aktuella status](README.md#status) för avgränsning och lokala testresultat.
+
+## Historik – daterade delstatusar
+
+Tidigare daterade uppgifter i detta dokument, inklusive ”inte committat”, gäller respektive historiskt delsteg. De ersätts som aktuell status av sammanfattningen ovan; P5:s klartkriterier ändras inte.
+
 **Aktuellt P5.2, oberoende kommun/eget område 5 december 2026:** lyckat kommunbyte ändrar bara grön gräns och kommunens P4. Samma blå polygon ligger kvar; kommunval ändrar varken polygonhistorik eller Redo-gren. Ångra/Gör om och borttagning påverkar enbart blått. Väntan/fel/429 bevarar tidigare bekräftade områden och P4. Kommunöversikt anger kommunen och legenden visar båda synliga lagren. 279/279 runtime-tester, typkontrakt, TypeScript/bygge samt 35/35 simulerade Edge-klientkontroller och 37/37 API-fria GIS-kontroller passerade. Ingen live-API-/produktionskontroll, nya bibliotek eller Git-publiceringsåtgärder. Äldre regler nedan om borttagning vid kommunbyte/P4-rensning är ersatta. Fysisk mobil och övriga P5-krav återstår.
 
 **Aktuellt P5.2, gränsklient 4 december 2026:** minnescache, delade anrop per kod, konsumentsäker abort, bevarad hämtningstid och gränsbegränsad 429/Retry-After utan automatisk retry finns lokalt. Blått bekräftat område bevaras även vid väntande/misslyckat kommunval; endast framgång ersätter det. 282/282 runtime-tester, typkontrakt, TypeScript/bygge och 55/55 lokala Edge-kontroller (18 simulerad gränsklient + 37 API-fritt GIS) passerade utan live-API-anrop. Vertikal toolbar, geometri, popup, legend och P4-logik bevaras. Verklig API-kvot/återhämtning och CORS-exponering av Retry-After är inte verifierade. Ingen commit, push, PR, merge eller publicering. Övriga P5-krav och fysisk mobil återstår. Tidigare datumstycken är historiska delstatusar.
